@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>脊柱平衡视频评估</title>
+<style>
+:root{
+  --bg:#f2f5f5; --panel:#fff; --ink:#12232b; --mute:#5c707a; --line:#d8e1e3;
+  --teal:#0f7c78; --teal-d:#0a5e5b; --amber:#d9770a; --warn-bg:#fff4e0; --warn-ink:#7a4a00; --err:#b3261e; --ok:#1d7a3a;
+  --r:6px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0f1a1f; --panel:#16252c; --ink:#e6eef0; --mute:#93a6ae; --line:#2a3d46;
+    --teal:#3fc1bb; --teal-d:#7ad9d4; --amber:#f0a040; --warn-bg:#3a2c10; --warn-ink:#f3cf8b; --err:#ff8a80; --ok:#6fd08c; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.6 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+header{padding:20px clamp(16px,4vw,40px) 4px}
+h1{font-size:22px;margin:0;letter-spacing:.02em}
+header p{margin:2px 0 0;color:var(--mute);font-size:13px}
+main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:20px;padding:16px clamp(16px,4vw,40px) 40px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:14px;margin:18px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+button{font:inherit;border:0;border-radius:var(--r);background:var(--teal);color:#fff;padding:10px 16px;cursor:pointer}
+button.full{width:100%;margin-top:12px}
+button.ghost{background:transparent;color:var(--teal-d);border:1px solid var(--teal);padding:5px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,summary:focus-visible,a:focus-visible,label:focus-within{outline:2px solid var(--amber);outline-offset:2px}
+.slot{border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px;scroll-margin-top:12px}
+.slot.flash{border-color:var(--amber);box-shadow:0 0 0 2px color-mix(in srgb,var(--amber) 30%,transparent)}
+.sh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sh b{font-size:14px}
+.chip{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--line);color:var(--mute);white-space:nowrap}
+.chip.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.chip.err{background:color-mix(in srgb,var(--err) 16%,transparent);color:var(--err)}
+.chip.busy{background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--teal-d)}
+.chip.wait{background:var(--warn-bg);color:var(--warn-ink)}
+.feeds{font-size:12px;color:var(--mute);margin:4px 0 6px}
+details summary{cursor:pointer;font-size:13px;color:var(--teal-d)}
+ul.tips{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
+ul.tips li{margin:3px 0}
+.pick{display:flex;align-items:center;gap:10px;margin-top:8px}
+.pick label{border:1px solid var(--teal);color:var(--teal-d);border-radius:var(--r);padding:5px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.fname{font-size:12px;color:var(--mute);word-break:break-all}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
+.smsg{font-size:12px;color:var(--mute);margin-top:4px;min-height:18px}
+.smsg.err{color:var(--err)}
+#msg{font-size:13px;color:var(--mute);margin-top:8px;min-height:20px}
+#msg.err{color:var(--err)}
+.common{margin-top:14px}
+#empty{color:var(--mute);font-size:14px}
+.score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.score .n{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.score .l{font-size:18px;font-weight:600}
+.score .s{color:var(--mute);font-size:13px;flex:1 1 220px}
+.miss{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r);padding:10px 14px;margin:14px 0 0;font-size:13px}
+.miss ul{margin:4px 0 0;padding-left:0;list-style:none}
+.miss li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin:8px 0}
+.miss li div{flex:1}
+.miss small{display:block;opacity:.85}
+.miss button.ghost{color:var(--warn-ink);border-color:currentColor}
+.dim{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.dim .t{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.dim .t i{display:block;height:100%;background:var(--teal)}
+.dim .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.dim .why{grid-column:1/-1;font-size:12px;color:var(--mute);margin-top:-4px}
+@media (max-width:520px){.dim{grid-template-columns:110px 1fr 48px}}
+table{width:100%;border-collapse:collapse}
+td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td.v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:12px}
+td.v small{font-weight:400;color:var(--mute);margin-left:3px}
+td .h{display:block;color:var(--mute);font-size:12px}
+.na{color:var(--mute);font-weight:400}
+.st{display:inline-block;font-size:12px;font-weight:400;padding:1px 8px;border-radius:10px;margin-left:6px;vertical-align:1px}
+.st.need_video,.st.pending{background:var(--warn-bg);color:var(--warn-ink)}
+.st.failed{background:color-mix(in srgb,var(--err) 16%,transparent);color:var(--err)}
+.st.no_formula,.st.unmeasured{background:var(--line);color:var(--mute)}
+.blank{font-size:13px;color:var(--mute);margin-top:12px}
+.note{margin-top:14px;font-size:12px;color:var(--mute)}
+video{width:100%;max-height:60vh;background:#000;border-radius:var(--r);display:block;margin-top:8px}
+img.chart{width:100%;border-radius:var(--r);margin-top:12px;background:#fff}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r);padding:8px 12px;margin:10px 0 0;font-size:13px}
+.warn p{margin:3px 0}
+.dtl{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-top:10px}
+.meta{margin-top:10px;font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>脊柱平衡视频评估</h1>
+  <p>按动作上传视频，点“开始分析”；还缺哪些视频，报告里会提示。</p>
+</header>
+<main>
+  <section class="panel" aria-label="上传视频">
+    <h2>上传视频</h2>
+    <div id="slots"></div>
+    <button id="go" class="full" disabled>开始分析</button>
+    <div id="msg" role="status"></div>
+    <details class="common"><summary>所有视频的通用要求</summary><ul class="tips" id="common"></ul></details>
+  </section>
+
+  <section class="panel" aria-label="评估报告" aria-live="polite">
+    <h2>评估报告</h2>
+    <div id="empty">选好视频后点“开始分析”。可以只传一部分，缺的项会标出来，之后随时补传、再点一次分析，已经分析完的不会重跑。</div>
+    <div id="report" hidden></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS = {empty:['未上传',''], selected:['已选择，待上传','wait'], uploading:['上传中','busy'], uploaded:['已上传，待分析','wait'],
+  queued:['排队中','busy'], running:['分析中','busy'], done:['已完成','ok'], error:['分析失败','err']};
+const SLOT_NAME = {};
+let caseId = null, info = null, files = {}, local = {}, polling = false;
+
+function slotHTML(s){
+  return `<div class="slot" id="slot-${s.slot}" data-slot="${s.slot}">
+    <div class="sh"><b>${esc(s.title)}</b><span class="chip" id="chip-${s.slot}">未上传</span></div>
+    <div class="feeds">用于：${esc(s.feeds)}</div>
+    <details><summary>怎么拍</summary><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
+    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4" data-slot="${s.slot}"></label><span class="fname" id="fn-${s.slot}"></span></div>
+    <div class="bar" id="bar-${s.slot}"><i></i></div>
+    <div class="smsg" id="sm-${s.slot}"></div>
+  </div>`;
+}
+function setChip(slot, key, extra){
+  const [t, cls] = STATUS[key], el = $('#chip-'+slot);
+  el.textContent = t + (extra || ''); el.className = 'chip ' + cls;
+}
+function setBar(slot, p){ const b = $('#bar-'+slot); b.style.display = p == null ? 'none' : 'block'; if (p != null) b.firstElementChild.style.width = Math.round(p*100)+'%'; }
+function say(t, err){ const m = $('#msg'); m.textContent = t || ''; m.className = err ? 'err' : ''; }
+function refreshGo(){ $('#go').disabled = polling || !(Object.keys(files).length || Object.values(local).includes('uploaded')); }
+
+async function init(){
+  info = await (await fetch('/api/slots')).json();
+  info.slots.forEach(s => SLOT_NAME[s.slot] = s.title);
+  $('#slots').innerHTML = info.slots.map(slotHTML).join('');
+  $('#common').innerHTML = info.common_tips.map(t=>`<li>${esc(t)}</li>`).join('') +
+    `<li>单个视频不超过 ${info.limits.max_seconds} 秒、${info.limits.max_mb} MB</li>`;
+  document.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', () => {
+    const f = inp.files[0], s = inp.dataset.slot; if (!f) return;
+    files[s] = f; local[s] = 'selected';
+    $('#fn-'+s).textContent = f.name; $('#sm-'+s).textContent = ''; $('#sm-'+s).className = 'smsg';
+    setChip(s, 'selected'); setBar(s, null); refreshGo();
+  }));
+  const m = location.hash.match(/case=([0-9a-f]+)/);
+  if (m){ caseId = m[1]; try { await poll(true); } catch(e){ caseId = null; history.replaceState(null,'',location.pathname); } }
+}
+
+function upload(slot, file){
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(), fd = new FormData(); fd.append('file', file);
+    x.open('PUT', `/api/cases/${caseId}/videos/${slot}`);
+    x.upload.onprogress = e => { if (e.lengthComputable) setBar(slot, e.loaded / e.total); };
+    x.onload = () => { if (x.status < 300) resolve(); else { let d = '上传失败'; try { d = JSON.parse(x.responseText).detail || d; } catch(_){} reject(new Error(d)); } };
+    x.onerror = () => reject(new Error('网络错误，上传中断'));
+    x.send(fd);
+  });
+}
+
+$('#go').addEventListener('click', async () => {
+  say(''); $('#go').disabled = true; polling = true;
+  try {
+    if (!caseId){
+      caseId = (await (await fetch('/api/cases', {method:'POST'})).json()).case_id;
+      history.replaceState(null, '', '#case=' + caseId);
+    }
+    for (const s of Object.keys(files)){
+      setChip(s, 'uploading'); setBar(s, 0);
+      try { await upload(s, files[s]); delete files[s]; local[s] = 'uploaded'; setBar(s, null); setChip(s, 'uploaded'); }
+      catch(e){ setBar(s, null); setChip(s, 'error'); const sm = $('#sm-'+s); sm.textContent = e.message; sm.className = 'smsg err'; delete local[s]; }
+    }
+    const r = await fetch(`/api/cases/${caseId}/analyze`, {method:'POST'});
+    if (!r.ok){ const d = (await r.json()).detail; say(d, true); polling = false; refreshGo(); return; }
+    await poll(false);
+  } catch(e){ say(e.message, true); }
+  polling = false; refreshGo();
+});
+
+async function poll(once){
+  polling = true;
+  for (;;){
+    const r = await fetch(`/api/cases/${caseId}`);
+    if (!r.ok) throw new Error('任务不存在');
+    const st = await r.json();
+    let busy = false;
+    for (const [s, v] of Object.entries(st.slots)){
+      if (v.status === 'empty' && files[s]) continue;     // 已选择但还没上传，保留本地状态
+      local[s] = v.status;
+      const pct = v.status === 'running' ? ` ${Math.round(v.progress*100)}%` : '';
+      setChip(s, v.status in STATUS ? v.status : 'empty', pct);
+      setBar(s, v.status === 'running' ? v.progress : null);
+      const sm = $('#sm-'+s); sm.textContent = v.message || ''; sm.className = 'smsg' + (v.status === 'error' ? ' err' : '');
+      if (v.status === 'queued' || v.status === 'running') busy = true;
+    }
+    render(st);
+    if (!busy || once) break;
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  polling = false; refreshGo();
+}
+
+const num = (v, d=2) => (typeof v === 'number') ? (Number.isInteger(v) ? v : v.toFixed(d).replace(/0+$/,'').replace(/\.$/,'')) : v;
+const STATE_TXT = {need_video:'缺视频', pending:'分析中', failed:'分析失败', unmeasured:'未能测得', no_formula:'暂时留空'};
+
+function itemRow(it){
+  let v;
+  if (it.state === 'ok') v = `${esc(num(it.value))}<small>${esc(it.unit)}</small>`;
+  else v = `<span class="na">—</span><span class="st ${it.state}" title="${esc(it.note)}">${STATE_TXT[it.state]}${it.state==='need_video'? '：'+esc(SLOT_NAME[it.slot]):''}</span>`;
+  const sub = it.state === 'ok' ? it.hint : it.state === 'no_formula' ? it.note.split('。')[0] : (it.note || it.hint);
+  return `<tr><td>${esc(it.label)}<span class="h">${esc(sub)}</span></td><td class="v">${v}</td></tr>`;
+}
+
+function whyText(d){
+  if (d.state === 'no_formula') return d.note.split('。')[0];
+  if (d.note) return d.note;
+  return d.state === 'need_video' ? '需要：' + d.slots.map(s => SLOT_NAME[s]).join(' 或 ') : '';
+}
+
+function render(st){
+  const rp = st.report, any = Object.values(st.slots).some(v => v.status === 'done');
+  if (!any && !rp.missing.some(m => m.status === 'error')){ return; }
+  $('#empty').hidden = true; const box = $('#report'); box.hidden = false;
+  const sc = rp.score;
+  let h = `<div class="score">${sc.value != null ? `<div class="n">${sc.value}</div><div class="l">${esc(sc.label)}</div>` : `<div class="n na">—</div>`}
+    <div class="s">${esc(sc.note)}${sc.basis.length ? '<br>参与：' + esc(sc.basis.join('、')) : ''}</div></div>`;
+  const need = rp.missing.filter(m => !m.optional), opt = rp.missing.filter(m => m.optional);
+  if (rp.missing.length){
+    h += `<div class="miss"><b>${need.length ? '还缺这些视频，补传后报告会补全' : '主要视频已齐，还可以补传'}</b><ul>` +
+      rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}
+        <small>能补上：${esc(m.items.join('、'))}</small></div><button class="ghost" data-goto="${m.slot}">${m.status==='error'?'重新上传':'去上传'}</button></li>`).join('') + `</ul></div>`;
+  }
+  h += `<h3>分项得分</h3>` + rp.dims.map(d => {
+    const ok = d.value != null;
+    return `<div class="dim"><span>${esc(d.label)}</span><span class="t">${ok ? `<i style="width:${d.value}%"></i>` : ''}</span>
+      <span class="v">${ok ? Math.round(d.value) : '—'}</span>
+      <span class="why">${ok ? esc(d.formula) + (d.note ? '；' + esc(d.note) : '') :
+        `<span class="st ${d.state}">${STATE_TXT[d.state]}</span> ${esc(whyText(d))}`}</span></div>`;
+  }).join('');
+  rp.sections.forEach(sec => { h += `<h3>${esc(sec.title)}</h3><table>${sec.items.map(itemRow).join('')}</table>`; });
+  h += `<div class="blank">暂时留空的项（现有姿态模型算不出）：${esc(rp.blank.join('、'))}。${esc(rp.blank_note)}</div><div class="note">${esc(rp.formula_note)}</div>`;
+  h += `<h3>各视频详情</h3>` + Object.keys(st.detail).map(s => {
+    const d = st.detail[s], groups = {};
+    d.metrics.forEach(m => (groups[m.group] ??= []).push(m));
+    const u = `/api/cases/${caseId}/slots/${s}`;
+    return `<details class="dtl"><summary><b>${esc(SLOT_NAME[s])}</b></summary>
+      <video src="${u}/video" controls playsinline preload="metadata"></video>
+      <div class="warn" ${d.warnings.length ? '' : 'hidden'}>${d.warnings.map(w=>`<p>⚠ ${esc(w)}</p>`).join('')}</div>
+      ${Object.entries(groups).map(([g, ms]) => `<h3>${esc(g)}</h3><table>${ms.map(m => `<tr><td>${esc(m.label)}<span class="h">${esc(m.hint)}</span></td>
+        <td class="v">${m.value == null ? '<span class="na">—</span>' : esc(num(m.value)) + '<small>' + esc(m.unit) + '</small>'}</td></tr>`).join('')}</table>`).join('')}
+      <img class="chart" src="${u}/chart" alt="${esc(SLOT_NAME[s])}曲线图">
+      <div class="meta">${esc(JSON.stringify(d.meta))}</div></details>`;
+  }).join('');
+  h += `<div class="note">结果和视频在服务器上保留 24 小时，原始视频分析完即删除。本报告为视频计算的体态参考，不能替代医生诊断。</div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
+    const el = $('#slot-' + b.dataset.goto); el.scrollIntoView({behavior:'smooth', block:'center'});
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);
+    el.querySelector('details').open = true;
+  }));
+}
+init();
+</script>
+</body>
+</html>

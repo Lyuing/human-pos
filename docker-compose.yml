@@ -1,0 +1,16 @@
+services:
+  gait:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+    environment:
+      WORKERS: "1"              # 同时分析的视频数，4核8G 建议 1
+      MAX_UPLOAD_MB: "200"        # 手机 4K 视频体积大，30 秒可能到 150MB+
+      MAX_VIDEO_SECONDS: "30"
+      RETENTION_HOURS: "24"
+      MAX_SIDE: "960"           # 分析时长边缩放到 960px
+    cpus: 3                     # 给网站/后端留 1 核
+    mem_limit: 4g
+    restart: unless-stopped
