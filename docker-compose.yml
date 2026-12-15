@@ -2,7 +2,7 @@ services:
   gait:
     build: .
     ports:
-      - "8000:8000"
+      - "18088:8000"
     volumes:
       - ./data:/data
     environment:
