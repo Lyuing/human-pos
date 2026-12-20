@@ -7,7 +7,7 @@ HIP_HEIGHT = "按髋部高度的第 5 和第 95 百分位定义 0% 和 100%。"
 KNEE = "在正面或背面画面中计算髋、膝、踝投影角。伸直为 180°，向外偏加、向内偏减，取有效帧中位数。"
 
 
-def build_report(results, slot_state):
+def build_report(results, slot_state, *, include_optional=False):
     def measure(slot, label, key, unit, hint):
         state, note, value = "ok", "", None
         if slot in results:
@@ -63,7 +63,7 @@ def build_report(results, slot_state):
         unavailable("头部前伸角", "缺少第七颈椎定位点，无法按耳屏与第七颈椎连线测量。"),
     ]
     sections = [section("arm_down", arm), section("sit_stand", sit), section("walk_side", side)]
-    if "walk_front" in results or slot_state.get("walk_front", {}).get("status") not in (None, "empty"):
+    if include_optional or "walk_front" in results or slot_state.get("walk_front", {}).get("status") not in (None, "empty"):
         sections.append(section("walk_front", [
             measure("walk_front", name + "膝外侧投影角", "knee_angle_" + key, "°", KNEE)
             for name, key in (("左", "L"), ("右", "R"))]))

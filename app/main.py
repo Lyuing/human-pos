@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from common import probe_duration
 from pipeline import run_slot
 from report import build_report, detail_metrics
+from guide import indicator_guide
 from slots import COMMON_TIPS, SLOTS
 
 DATA_DIR = os.getenv("DATA_DIR", "/data")
@@ -100,7 +101,7 @@ threading.Thread(target=_purge_loop, daemon=True).start()
 @app.get("/api/slots")
 def slots_info():
     return dict(slots=[dict(slot=k, **v) for k, v in SLOTS.items()], common_tips=COMMON_TIPS,
-                limits=dict(max_mb=MAX_MB, max_seconds=MAX_SECONDS))
+                limits=dict(max_mb=MAX_MB, max_seconds=MAX_SECONDS), guide=indicator_guide())
 
 
 @app.post("/api/cases")

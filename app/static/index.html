@@ -94,11 +94,44 @@ button.help{color:var(--teal-d);background:transparent;border:1px solid var(--te
 td.v{white-space:normal}
 .evaluation{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;font-size:13px;color:var(--mute)}
 .evaluation span{padding-bottom:16px;border-bottom:1px solid var(--line)}
+.headline,#filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#guide{width:min(1040px,96vw);max-width:96vw;overflow:hidden}
+#guide[open]{display:flex;flex-direction:column}
+#guide .sh{position:static}
+#guide h2{font-size:18px;margin:0}
+.guide-intro{padding:10px 18px 14px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
+#filters{margin-top:10px;gap:6px}
+#filters button{color:var(--mute);padding:5px 10px;font-size:13px;background:var(--bg)}
+#filters [aria-pressed=true]{color:var(--panel);background:var(--teal)}
+.guide-scroll{overflow:auto;overscroll-behavior:contain;min-height:0}
+#guide table{text-align:left;font-size:14px;line-height:1.6}
+#guide thead th{position:sticky;top:0;background:var(--panel);color:var(--mute);font-size:12px;box-shadow:0 1px var(--line)}
+#guide th,#guide td{padding:10px 16px}
+#guide tbody th{background:color-mix(in srgb,var(--teal) 9%,var(--panel));color:var(--teal-d);font-size:13px}
+#guide td:first-child{width:24%;font-weight:600}
+#guide td:nth-child(2){width:19%}
+#guide td small{display:block;font-weight:400;color:var(--mute)}
+#guide .chip{display:inline-block}
+#guide .guide-advice{background:var(--bg);padding:12px 16px;font-size:13px;margin:0}
+@media(max-width:680px){
+  #guide .guide-intro{padding:8px 12px}
+  #guide thead{display:none}
+  #guide table:not([hidden]),#guide tbody,#guide th{display:block}
+  #guide tr{display:grid;grid-template-columns:1fr auto;padding:10px 12px;gap:4px;border-bottom:1px solid var(--line)}
+  #guide tr.group{display:block;padding:0}
+  #guide td{width:auto!important;border:0;padding:0}
+  #guide td:last-child{grid-column:1/-1;color:var(--mute);font-size:13px}
+  #guide td:nth-child(2){text-align:right}
+  #filters button{font-size:12px;padding:4px 6px}
+}
+@media(max-height:480px){#guide[open]{display:block;overflow:auto}.guide-scroll{overflow:visible}}
 </style>
 </head>
 <body>
 <header>
-  <h1>脊柱平衡视频评估</h1>
+  <div class="headline"><h1>脊柱平衡视频评估</h1>
+    <button class="ghost" id="open-guide" aria-haspopup="dialog" aria-controls="guide">指标实现说明</button>
+  </div>
   <p>按动作上传视频，点“开始分析”；还缺哪些视频，报告里会提示。</p>
 </header>
 <main>
@@ -117,6 +150,20 @@ td.v{white-space:normal}
   </section>
 </main>
 
+<dialog id="guide" aria-labelledby="guide-title">
+  <div class="sh"><h2 id="guide-title">报告指标实现说明</h2><button id="close-guide" class="ghost" autofocus>关闭</button></div>
+  <div class="guide-intro">
+    主报告使用举臂放下、坐到站、侧面行走三段视频。正面或背面行走仅补充膝角。公式基于二维视频估算，实际能否测得取决于动作和画面质量。
+    <div id="filters" role="group" aria-label="筛选指标"></div>
+  </div>
+  <div class="guide-scroll" tabindex="0" aria-label="指标清单">
+    <p id="guide-status" role="status" class="guide-advice">正在加载指标说明…</p>
+    <table hidden aria-label="各项指标的实现方式与限制">
+      <thead><tr><th>指标</th><th>实现方式与视频</th><th>如何计算 / 还缺什么</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</dialog>
 <dialog id="viewer" aria-labelledby="analysis-title">
   <div class="sh"><b id="analysis-title"></b><button class="ghost" id="close">关闭</button></div>
   <div id="analysis"></div>
@@ -152,6 +199,7 @@ function refreshGo(){ $('#go').disabled = polling || !(Object.keys(files).length
 
 async function init(){
   info = await (await fetch('/api/slots')).json();
+  renderGuide(info.guide);
   info.slots.forEach(s => SLOT_NAME[s.slot] = s.title);
   const cards = Object.fromEntries(info.slots.map(s => [s.slot, slotHTML(s)]));
   $('#slots').innerHTML = cards.arm_down + cards.sit_stand + cards.walk_side +
@@ -303,6 +351,9 @@ viewer.addEventListener('close', () => {
 
 function render(st){
   details = st.detail;
+  guideItems = new Map(st.report.sections.flatMap(section =>
+    section.items.map(item => [section.key + '/' + item.label, item.state])));
+  if (guide.open) updateSources();
   const rp = st.report;
   const empty = !Object.keys(details).length && !rp.missing.some(m => m.status === 'error');
   $('#empty').hidden = !empty;
@@ -331,7 +382,85 @@ function render(st){
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);
   });
 }
-init();
+const guide = $('#guide');
+const guideFilters = [
+  ['全部', ['formula','detail','unsupported','score','advice']],
+  ['已实现', ['formula','detail']],
+  ['暂不可测', ['unsupported']],
+  ['得分与评语', ['score']],
+  ['解读与建议', ['advice']]
+];
+const guideKinds = {
+  formula: ['公式计算','ok'], detail: ['视频详情','ok'],
+  unsupported: ['暂不可测','wait'], score: ['留白',''], advice: ['未生成','']
+};
+
+let guideItems = new Map();
+function updateSources(){
+  guide.querySelectorAll('[data-source]').forEach(el => {
+    const row = info.guide[Number(el.dataset.source)];
+    const state = guideItems.get(row.slot + '/' + row.label);
+    const name = row.slot === 'walk_front' ? '正面或背面行走（选填）' : row.group;
+    const status = local[row.slot];
+    if (status === 'done') {
+      el.textContent = name + ' · ' + (state === 'ok' ? '已测得' : state === 'unmeasured' ? '未能测得' : '已分析');
+    } else if (status && status !== 'empty') {
+      el.textContent = name + ' · ' + STATUS[status][0];
+    } else {
+      el.textContent = (row.slot === 'walk_front' ? '选传正面或背面行走' : '需上传' + name);
+    }
+  });
+}
+
+function renderGuide(rows, selected = 0){
+  if (!rows?.length) {
+    $('#guide-status').textContent = '未获取到指标说明，请刷新页面重试。';
+    return;
+  }
+  $('#guide-status').hidden = true;
+  $('#guide table').hidden = false;
+  const filters = $('#filters');
+  if (!filters.children.length) {
+    guideFilters.forEach(([name, kinds], index) => {
+      const button = document.createElement('button');
+      button.textContent = name + ' ' + rows.filter(row => kinds.includes(row.kind)).length;
+      button.onclick = () => renderGuide(rows, index);
+      filters.append(button);
+    });
+  }
+  [...filters.children].forEach((button, index) => button.setAttribute('aria-pressed', index === selected));
+  let group = '', html = '';
+  for (const [index, row] of rows.entries()) {
+    if (!guideFilters[selected][1].includes(row.kind)) continue;
+    if (group !== row.group) {
+      group = row.group;
+      html += `<tr class="group"><th colspan="3">${esc(group)}${row.slot === 'walk_front' ? ' · 选填' : ''}</th></tr>`;
+      if (row.kind === 'advice') {
+        html += '<tr class="group"><td colspan="3" class="guide-advice"><b>需要接入 AI 大模型吗？</b> 不必。可采用医生审核的模板，也可由模型辅助整理文字。模型无法补测缺失数据、确定评分标准或代替医生评估。当前未接入大模型。</td></tr>';
+      }
+    }
+    const [status, color] = guideKinds[row.kind];
+    const source = row.kind === 'unsupported' ? '<small>补视频无法解决</small>' :
+      row.slot ? `<small data-source="${index}"></small>` : '';
+    html += `<tr><td>${esc(row.label)}</td><td><span class="chip ${color}">${status}</span>
+      ${source}</td><td>${esc(row.text)}</td></tr>`;
+  }
+  $('#guide tbody').innerHTML = html;
+  updateSources();
+  $('.guide-scroll').scrollTop = 0;
+  guide.scrollTop = 0;
+}
+function openGuide(){
+  guide.showModal();
+  if (info?.guide) renderGuide(info.guide);
+}
+$('#open-guide').onclick = openGuide;
+$('#close-guide').onclick = () => guide.close();
+openGuide();
+init().catch(() => {
+  $('#guide-status').textContent = '指标说明加载失败，请刷新页面重试。';
+  say('页面数据加载失败，请刷新后重试。', true);
+});
 </script>
 </body>
 </html>

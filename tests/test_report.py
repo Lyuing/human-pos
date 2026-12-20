@@ -4,6 +4,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 from report import build_report, detail_metrics
+from guide import indicator_guide
 
 
 class ReportTest(unittest.TestCase):
@@ -37,3 +38,13 @@ class ReportTest(unittest.TestCase):
         pending = build_report({}, {"walk_front": dict(status="running")})
         self.assertTrue(pending["missing"][-1]["optional"])
         self.assertEqual(pending["sections"][-1]["items"][0]["state"], "pending")
+
+    def test_guide_matches_report(self):
+        rows = indicator_guide()
+        report = build_report({}, {"walk_front": {"status": "uploaded"}})
+        expected = [(s["key"], i["label"], i["hint"]) for s in report["sections"] for i in s["items"]]
+        self.assertEqual(expected, [(r["slot"], r["label"], r["text"]) for r in rows
+                                   if r["kind"] in ("formula", "unsupported")])
+        self.assertEqual(sum(r["kind"] == "score" for r in rows), len(report["dims"]) + 2)
+        self.assertTrue(all(r["text"] for r in rows))
+        self.assertEqual(len(rows), len({(r["group"], r["label"]) for r in rows}))
