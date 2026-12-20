@@ -1,4 +1,4 @@
-"""侧面行走：躯干、头颈、骨盆起伏、膝角、步点。"""
+"""侧面行走：躯干、头颈、膝角、步点。"""
 import numpy as np
 from scipy.signal import find_peaks
 
@@ -46,7 +46,6 @@ def analyse(lms, fps, W, H):
     trunk = smooth(wv(np.degrees(np.arctan2((shN[:, 0] - hpN[:, 0]) * direction, hpN[:, 1] - shN[:, 1]))))
     head_ang = smooth(wv(np.degrees(np.arctan2(shN[:, 1] - earN[:, 1], (earN[:, 0] - shN[:, 0]) * direction))))
     head_off = smooth(wv((earN[:, 0] - shN[:, 0]) * direction / (torso + 1e-9)))
-    hip_y = smooth(wv(hpN[:, 1] / (torso + 1e-9)))
     ank_sep = smooth(wv((P(L.LEFT_ANKLE)[:, 0] - P(L.RIGHT_ANKLE)[:, 0]) * direction), 15)
 
     d = ank_sep[sl]
@@ -69,7 +68,7 @@ def analyse(lms, fps, W, H):
         return dict(mean=np.nanmean(x), mn=np.nanmin(x), mx=np.nanmax(x), rom=np.nanmax(x) - np.nanmin(x))
 
     kN, kF = stat(kneeN), stat(kneeF)
-    tr, ha, ho, hy = stat(trunk), stat(head_ang), stat(head_off), stat(hip_y)
+    tr, ha, ho = stat(trunk), stat(head_ang), stat(head_off)
     far_ok = min(vis["L"], vis["R"]) > 0.75
     sym = abs(kN["rom"] - kF["rom"]) / ((kN["rom"] + kF["rom"]) / 2 + 1e-9) * 100 if far_ok else None
     spread = float(np.nanmedian(np.maximum(
@@ -92,25 +91,23 @@ def analyse(lms, fps, W, H):
     M = []
     def add(g, label, v, unit, hint, nd=1): M.append(dict(group=g, label=label, value=num(v, nd), unit=unit, hint=hint))
     add("步态节律", "检测到的步点数", len(steps), "步", "由双踝水平间距的峰谷判定", 0)
-    add("步态节律", "步频", cadence, "步/分", "成人常见约 100–120；儿童通常更高")
-    add("步态节律", "步间隔变异系数", cv, "%", "越小说明节奏越均匀")
-    add("步态节律", "行走速度", speed, "躯干长/秒", "用躯干长度做单位，免去标定相机距离", 2)
+    add("步态节律", "步频", cadence, "步/分", "60 除以相邻步点的平均间隔秒数")
+    add("步态节律", "步间隔变异系数", cv, "%", "步间隔的标准差除以平均值，再乘 100%")
+    add("步态节律", "行走速度", speed, "躯干长/秒", "双髋中心水平净位移除以肩髋距离中位数，再除以行走时长", 2)
     add("下肢", f"{nm}腿（近侧）膝角均值", kN["mean"], "°", "髋-膝-踝夹角，180° 为伸直")
-    add("下肢", f"{nm}腿膝角活动范围", kN["rom"], "°", "步行周期内最大与最小膝角之差")
-    add("下肢", f"{nm}腿最大屈曲（最小膝角）", kN["mn"], "°", "摆动期屈膝最深处")
-    add("下肢", f"{fm_}腿（远侧）膝角活动范围", kF["rom"] if far_ok else None, "°", "远侧被遮挡时不输出")
-    add("下肢", "左右膝活动范围差异", sym, "%", "远侧被遮挡时不输出；越大越不对称")
+    add("下肢", f"{nm}腿膝角活动范围", kN["rom"], "°", "行走区间内最大与最小膝角之差")
+    add("下肢", f"{nm}腿最大屈曲（最小膝角）", kN["mn"], "°", "行走区间内髋膝踝夹角的最小值")
+    add("下肢", f"{fm_}腿（远侧）膝角活动范围", kF["rom"] if far_ok else None, "°", "行走区间最大膝角减最小膝角，远侧被遮挡时不输出")
+    add("下肢", "左右膝活动范围差异", sym, "%", "两侧活动范围之差的绝对值除以两侧均值，乘 100%")
     add("躯干与头颈", "躯干前倾均值", tr["mean"], "°", "肩髋连线偏离竖直线；正值为朝行进方向前倾")
-    add("躯干与头颈", "躯干前倾变化范围", tr["rom"], "°", "行走中躯干摆动幅度")
-    add("躯干与头颈", "头颈角均值", ha["mean"], "°", "耳-肩连线与水平线夹角；90° 为耳在肩正上方，不是临床颅颈角（CVA）")
-    add("躯干与头颈", "头部前伸偏移", ho["mean"] * 100, "%躯干长", "耳相对肩的水平前移量；正值为前伸")
-    add("躯干与头颈", "骨盆垂直起伏", hy["rom"] * 100, "%躯干长", "髋部上下起伏幅度")
+    add("躯干与头颈", "躯干前倾变化范围", tr["rom"], "°", "行走中躯干前倾角最大值减最小值")
+    add("躯干与头颈", "耳肩倾角均值", ha["mean"], "°", "耳-肩连线与水平线夹角；90° 为耳在肩正上方，不是临床颅颈角（CVA）")
+    add("躯干与头颈", "耳肩水平偏移", ho["mean"] * 100, "%躯干长", "耳相对肩的水平前移量；正值为前伸")
 
     values = dict(
         trunk_mean_angle=num(90 + tr["mean"]),     # 报告"躯干平均"：90° 为直立，>90° 为前倾（按样例数值反推的约定）
         head_angle=num(ha["mean"]),                # 报告"头部前伸"：耳-肩线与水平线夹角
         neck_shoulder=num(ho["mean"], 3),          # 报告"颈肩距离"：耳相对肩的水平偏移 / 躯干长
-        pelvis_amp=num(hy["rom"] * 100),           # 报告"骨盆幅度"：髋垂直起伏 / 躯干长 × 100
         knee_rom_near=num(kN["rom"]), knee_rom_far=num(kF["rom"]) if far_ok else None,
         cadence=num(cadence), steps=int(len(steps)))
     meta = dict(fps=num(fps), frames=T, valid_frames=int(valid.sum()), size=[W, H], near_side=near,

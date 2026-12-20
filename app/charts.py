@@ -40,9 +40,9 @@ def chart_data(slot, s):
     elif slot == "arm_down":
         bands = [[times[s["ia"]], times[s["ib"]], "下放"]]
         panels = [panel(title, series(key, label), bands=bands) for key, label, title in (
-            ("elev", "手臂抬升角", "手臂抬升角（0° 下垂，180° 上举）"),
+            ("elev", "手臂抬升角", "手臂抬升角（肩腕线相对竖直向下的夹角取第 95 百分位）"),
             ("lean", "躯干前倾", lean),
-            ("kyph", "胸背弯曲代理角", "胸背弯曲代理角（180° − 耳肩髋夹角）"))]
+            ("kyph", "耳肩髋偏折角", "耳肩髋偏折角（180° − 耳肩髋夹角）"))]
     else:
         raise ValueError(slot)
     return dict(times=times, panels=panels)

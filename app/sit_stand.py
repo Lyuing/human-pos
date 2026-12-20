@@ -4,7 +4,7 @@
   髋高 u：近侧髋的高度，按本视频坐姿=0、站姿=1 归一化。
   起身时间：u 从 10% 升到 90% 的时间；坐下时间：u 从 90% 降到 10% 的时间；多次取中位数。
   躯干前倾：起身过程中躯干前倾峰值，报告值 = 90° + 峰值（90° 为直立，与样例数值一致的约定）。
-  骨盆延迟：躯干开始前倾 → 髋开始上升（u 过 10%）的时间差，躯干先动为正。
+  前倾与髋部上升时差：躯干开始前倾 → 髋开始上升（u 过 10%）的时间差，躯干先动为正。
   站立骨盆 / 坐下骨盆：需要骨盆标记点，MediaPipe 只有髋关节点，不输出。
 """
 import numpy as np
@@ -92,9 +92,9 @@ def analyse(lms, fps, W, H):
     M = [dict(group="坐到站", label="完整起立次数", value=len(rises), unit="次", hint="髋高从 10% 升到 90% 计一次"),
          dict(group="坐到站", label="起身时间", value=num(rise_med), unit="s", hint="髋高 10%→90%，多次取中位数"),
          dict(group="坐到站", label="坐下时间", value=num(fall_med), unit="s", hint="髋高 90%→10%，多次取中位数"),
-         dict(group="坐到站", label="起身时间变异系数", value=num(cv, 1), unit="%", hint="至少 3 次才输出；越小越稳定"),
-         dict(group="坐到站", label="起立时躯干前倾（报告口径）", value=num(flex, 1), unit="°", hint="90° + 起身中前倾峰值"),
-         dict(group="坐到站", label="骨盆延迟", value=num(delay), unit="s", hint="躯干开始前倾 → 髋开始上升；躯干先动为正")]
+         dict(group="坐到站", label="起身时间变异系数", value=num(cv, 1), unit="%", hint="至少 3 次，耗时标准差除以均值，再乘 100%"),
+         dict(group="坐到站", label="起身躯干方向角", value=num(flex, 1), unit="°", hint="90° + 起身中前倾峰值"),
+         dict(group="坐到站", label="前倾与髋部上升时差", value=num(delay), unit="s", hint="躯干开始前倾 → 髋开始上升；躯干先动为正")]
     meta = dict(fps=num(fps), frames=T, valid_frames=int(valid.sum()), size=[W, H], near_side=near,
                 rise_intervals_s=[[num(a / fps), num(b / fps)] for a, b in rises])
     S = dict(u=u, lean=lean, t=np.arange(T) / fps, rises=rises, falls=falls, fps=fps)

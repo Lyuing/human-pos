@@ -1,7 +1,7 @@
 """单臂放下（按侧面拍摄处理，视角待医院确认）。
 
 骨盆前倾、胸椎曲度需要骨盆 / 脊柱标记点，MediaPipe 没有，这两项不输出。
-这里只给两组"参考量"（不等于报告里的那两项）：躯干前倾、胸背弯曲代理角
+这里只给两组"参考量"（不等于报告里的那两项）：躯干前倾、耳肩髋偏折角
 （耳-肩-髋夹角相对 180° 的偏离），各取 起始 / 结束 / 最大。
 动作区间：手臂抬升角首次达到峰值 80% → 之后首次回落到峰值 20%。
 """
@@ -65,14 +65,14 @@ def analyse(lms, fps, W, H):
     spread = float(np.nanmedian((np.abs(P(SIDES["L"]["sh"])[:, 0] - P(SIDES["R"]["sh"])[:, 0]) /
                                  (np.linalg.norm(sh - hp, axis=1) + 1e-9))[trunk_ok]))
     if spread > 0.5:
-        warnings.append("人物看起来是正面或背面，不是侧面；躯干前倾和胸背弯曲的参考量不适用。")
+        warnings.append("人物看起来是正面或背面，不是侧面；躯干前倾和耳肩髋偏折角的参考量不适用。")
     warnings.append("本视频无法给出骨盆前倾和胸椎曲度（需要骨盆 / 脊柱标记点），这两项留空。")
 
     values = dict(arm_side=arm, arm_elev_max=num(emax), trunk_lean_start=num(ls), trunk_lean_end=num(le), trunk_lean_max=num(lm),
                   kyph_start=num(ks), kyph_end=num(ke), kyph_max=num(km))
-    M = [dict(group="单臂放下（参考量）", label="手臂抬升角峰值", value=num(emax), unit="°", hint=f"{'左' if arm == 'L' else '右'}臂；0° 下垂，180° 上举"),
+    M = [dict(group="单臂放下（参考量）", label="手臂抬升角（P95）", value=num(emax), unit="°", hint=f"{'左' if arm == 'L' else '右'}臂；肩腕线相对竖直向下的夹角取第 95 百分位"),
          dict(group="单臂放下（参考量）", label="躯干前倾 起始 / 结束 / 最大", value=f"{ls:.1f} / {le:.1f} / {lm:.1f}", unit="°", hint="肩髋连线偏离竖直线；正值为前倾"),
-         dict(group="单臂放下（参考量）", label="胸背弯曲代理角 起始 / 结束 / 最大", value=f"{ks:.1f} / {ke:.1f} / {km:.1f}", unit="°",
+         dict(group="单臂放下（参考量）", label="耳肩髋偏折角 起始 / 结束 / 最大", value=f"{ks:.1f} / {ke:.1f} / {km:.1f}", unit="°",
               hint="180°−耳肩髋夹角；越大上背和头颈越前屈。不是临床胸椎曲度")]
     meta = dict(fps=num(fps), frames=T, size=[W, H], near_side=near, segment_s=[num(ia / fps), num(ib / fps)])
     S = dict(elev=elev, lean=lean, kyph=kyph, t=np.arange(T) / fps, ia=ia, ib=ib)

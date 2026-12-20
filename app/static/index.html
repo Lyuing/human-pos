@@ -55,22 +55,12 @@ ul.tips li{margin:3px 0}
 #msg.err{color:var(--err)}
 .common{margin-top:14px}
 #empty{color:var(--mute);font-size:14px}
-.score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.score .n{font-size:44px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.score .l{font-size:18px;font-weight:600}
-.score .s{color:var(--mute);font-size:13px;flex:1 1 220px}
 .miss{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r);padding:10px 14px;margin:14px 0 0;font-size:13px}
 .miss ul{margin:4px 0 0;padding-left:0;list-style:none}
 .miss li{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;margin:8px 0}
 .miss li div{flex:1}
 .miss small{display:block;opacity:.85}
 .miss button.ghost{color:var(--warn-ink);border-color:currentColor}
-.dim{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
-.dim .t{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
-.dim .t i{display:block;height:100%;background:var(--teal)}
-.dim .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
-.dim .why{grid-column:1/-1;font-size:12px;color:var(--mute);margin-top:-4px}
-@media (max-width:520px){.dim{grid-template-columns:110px 1fr 48px}}
 table{width:100%;border-collapse:collapse}
 td{padding:7px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td.v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600;padding-left:12px}
@@ -90,8 +80,20 @@ video{width:100%;max-height:60vh;background:#000;border-radius:var(--r);display:
 img.chart{width:100%;border-radius:var(--r);margin-top:12px;background:#fff}
 .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r);padding:8px 12px;margin:10px 0 0;font-size:13px}
 .warn p{margin:3px 0}
-.dtl{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin-top:10px}
-.meta{margin-top:10px;font-size:12px;color:var(--mute)}
+dialog{background:var(--panel);color:var(--ink);width:min(900px,96vw);max-height:92dvh;border:0;border-radius:12px;padding:0}
+dialog::backdrop{background:#061c2c99}
+dialog .sh{position:sticky;top:0;background:var(--panel);padding:12px 18px;z-index:5;border-bottom:1px solid var(--line)}
+#analysis{padding:0 18px 18px}
+body:has(dialog[open]){overflow:hidden}
+.extra{margin:12px 0}
+.extra summary{margin-bottom:8px}
+.pick button{white-space:nowrap}
+button.help{color:var(--teal-d);background:transparent;border:1px solid var(--teal);border-radius:50%;width:20px;height:20px;line-height:18px;padding:0;font-size:13px;margin-left:6px}
+.tip{position:fixed;z-index:12;width:min(290px,85vw);padding:10px 12px;font-size:13px;color:#fff;background:#13353e;border-radius:8px;box-shadow:0 5px 16px #0002;pointer-events:none}
+#report h3{color:var(--teal-d);padding:7px 10px;background:color-mix(in srgb,var(--teal) 9%,transparent);border:0;border-radius:4px}
+td.v{white-space:normal}
+.evaluation{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;font-size:13px;color:var(--mute)}
+.evaluation span{padding-bottom:16px;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -115,6 +117,10 @@ img.chart{width:100%;border-radius:var(--r);margin-top:12px;background:#fff}
   </section>
 </main>
 
+<dialog id="viewer" aria-labelledby="analysis-title">
+  <div class="sh"><b id="analysis-title"></b><button class="ghost" id="close">关闭</button></div>
+  <div id="analysis"></div>
+</dialog>
 <script src="/echarts/dist/echarts.min.js"></script>
 <script src="/charts.js"></script>
 <script>
@@ -130,12 +136,13 @@ function slotHTML(s){
     <div class="sh"><b>${esc(s.title)}</b><span class="chip" id="chip-${s.slot}">未上传</span></div>
     <div class="feeds">用于：${esc(s.feeds)}</div>
     <details><summary>怎么拍</summary><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
-    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4" data-slot="${s.slot}"></label><span class="fname" id="fn-${s.slot}"></span></div>
+    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4" data-slot="${s.slot}"></label><button class="ghost" id="view-${s.slot}" hidden>查看分析</button><span class="fname" id="fn-${s.slot}"></span></div>
     <div class="bar" id="bar-${s.slot}"><i></i></div>
     <div class="smsg" id="sm-${s.slot}"></div>
   </div>`;
 }
 function setChip(slot, key, extra){
+  $('#view-'+slot).hidden = key !== 'done';
   const [t, cls] = STATUS[key], el = $('#chip-'+slot);
   el.textContent = t + (extra || ''); el.className = 'chip ' + cls;
 }
@@ -146,7 +153,10 @@ function refreshGo(){ $('#go').disabled = polling || !(Object.keys(files).length
 async function init(){
   info = await (await fetch('/api/slots')).json();
   info.slots.forEach(s => SLOT_NAME[s.slot] = s.title);
-  $('#slots').innerHTML = info.slots.map(slotHTML).join('');
+  const cards = Object.fromEntries(info.slots.map(s => [s.slot, slotHTML(s)]));
+  $('#slots').innerHTML = cards.arm_down + cards.sit_stand + cards.walk_side +
+    `<details class="extra"><summary>选填 · 正面 / 背面行走（补充左右膝外侧投影角）</summary>${cards.walk_front}</details>`;
+  info.slots.forEach(({slot}) => $('#view-'+slot).onclick = () => showAnalysis(slot));
   $('#common').innerHTML = info.common_tips.map(t=>`<li>${esc(t)}</li>`).join('') +
     `<li>单个视频不超过 ${info.limits.max_seconds} 秒、${info.limits.max_mb} MB</li>`;
   document.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', () => {
@@ -156,7 +166,7 @@ async function init(){
     setChip(s, 'selected'); setBar(s, null); refreshGo();
   }));
   const m = location.hash.match(/case=([0-9a-f]+)/);
-  if (m){ caseId = m[1]; try { await poll(true); } catch(e){ caseId = null; history.replaceState(null,'',location.pathname); } }
+  if (m){ caseId = m[1]; try { await poll(); } catch(e){ polling = false; caseId = null; history.replaceState(null,'',location.pathname); } }
 }
 
 function upload(slot, file){
@@ -184,12 +194,12 @@ $('#go').addEventListener('click', async () => {
     }
     const r = await fetch(`/api/cases/${caseId}/analyze`, {method:'POST'});
     if (!r.ok){ const d = (await r.json()).detail; say(d, true); polling = false; refreshGo(); return; }
-    await poll(false);
+    await poll();
   } catch(e){ say(e.message, true); }
   polling = false; refreshGo();
 });
 
-async function poll(once){
+async function poll(){
   polling = true;
   for (;;){
     const r = await fetch(`/api/cases/${caseId}`);
@@ -205,8 +215,9 @@ async function poll(once){
       const sm = $('#sm-'+s); sm.textContent = v.message || ''; sm.className = 'smsg' + (v.status === 'error' ? ' err' : '');
       if (v.status === 'queued' || v.status === 'running') busy = true;
     }
+    if (local.walk_front && local.walk_front !== 'empty') $('.extra').open = true;
     render(st);
-    if (!busy || once) break;
+    if (!busy) break;
     await new Promise(r => setTimeout(r, 2000));
   }
   polling = false; refreshGo();
@@ -215,65 +226,110 @@ async function poll(once){
 const num = (v, d=2) => (typeof v === 'number') ? (Number.isInteger(v) ? v : v.toFixed(d).replace(/0+$/,'').replace(/\.$/,'')) : v;
 const STATE_TXT = {need_video:'缺视频', pending:'分析中', failed:'分析失败', unmeasured:'未能测得', no_formula:'暂时留空'};
 
+let details = {}, disposeCharts = () => {};
+const viewer = $('#viewer');
+let activeHelp;
+const tip = document.createElement('div');
+tip.className = 'tip';
+tip.id = 'calculation';
+tip.role = 'tooltip';
+tip.hidden = true;
+
+function hideTip(){
+  activeHelp?.removeAttribute('aria-describedby');
+  activeHelp = null;
+  tip.hidden = true;
+}
+
+function showTip(button){
+  hideTip();
+  activeHelp = button;
+  (viewer.open ? viewer : document.body).append(tip);
+  tip.textContent = button.dataset.hint;
+  tip.hidden = false;
+  button.setAttribute('aria-describedby', tip.id);
+  const r = button.getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(r.left - 18, innerWidth - tip.offsetWidth - 12)) + 'px';
+  tip.style.top = (r.bottom + tip.offsetHeight + 12 < innerHeight ? r.bottom + 6 : r.top - tip.offsetHeight - 6) + 'px';
+}
+document.addEventListener('pointerover', e => {
+  if (e.pointerType === 'mouse' && e.target.matches('.help')) showTip(e.target);
+});
+document.addEventListener('pointerout', e => {
+  if (e.pointerType === 'mouse' && e.target === activeHelp) hideTip();
+});
+document.addEventListener('focusin', e => e.target.matches('.help') ? showTip(e.target) : hideTip());
+document.addEventListener('focusout', hideTip);
+document.addEventListener('click', e => e.target.matches('.help') ? showTip(e.target) : hideTip());
+document.addEventListener('scroll', hideTip, true);
+window.addEventListener('resize', hideTip);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && activeHelp) { e.preventDefault(); hideTip(); }
+});
+
 function itemRow(it){
-  let v;
-  if (it.state === 'ok') v = `${esc(num(it.value))}<small>${esc(it.unit)}</small>`;
-  else v = `<span class="na">—</span><span class="st ${it.state}" title="${esc(it.note)}">${STATE_TXT[it.state]}${it.state==='need_video'? '：'+esc(SLOT_NAME[it.slot]):''}</span>`;
-  const sub = it.state === 'ok' ? it.hint : it.state === 'no_formula' ? it.note.split('。')[0] : (it.note || it.hint);
-  return `<tr><td>${esc(it.label)}<span class="h">${esc(sub)}</span></td><td class="v">${v}</td></tr>`;
+  const hint = it.hint || it.note;
+  const help = hint ? `<button class="help" aria-label="${esc(it.label)}说明" data-hint="${esc(hint)}">?</button>` : '';
+  const value = it.value != null ? `${esc(num(it.value, 3))}<small>${esc(it.unit)}</small>` :
+    `<span class="na">—</span>` + (it.state ? `<span class="st ${it.state}">${STATE_TXT[it.state]}${it.state==='need_video'? ' · '+esc(SLOT_NAME[it.slot]):''}</span>` : '');
+  return `<tr><td>${esc(it.label)}${help}${it.note ? `<span class="h">${esc(it.note)}</span>` : ''}</td><td class="v">${value}</td></tr>`;
 }
 
-function whyText(d){
-  if (d.state === 'no_formula') return d.note.split('。')[0];
-  if (d.note) return d.note;
-  return d.state === 'need_video' ? '需要：' + d.slots.map(s => SLOT_NAME[s]).join(' 或 ') : '';
-}
-
-let disposeCharts = () => {};
-function render(st){
-  const rp = st.report, any = Object.values(st.slots).some(v => v.status === 'done');
-  if (!any && !rp.missing.some(m => m.status === 'error')){ return; }
-  $('#empty').hidden = true; const box = $('#report'); box.hidden = false;
-  const sc = rp.score;
-  let h = `<div class="score">${sc.value != null ? `<div class="n">${sc.value}</div><div class="l">${esc(sc.label)}</div>` : `<div class="n na">—</div>`}
-    <div class="s">${esc(sc.note)}${sc.basis.length ? '<br>参与：' + esc(sc.basis.join('、')) : ''}</div></div>`;
-  const need = rp.missing.filter(m => !m.optional), opt = rp.missing.filter(m => m.optional);
-  if (rp.missing.length){
-    h += `<div class="miss"><b>${need.length ? '还缺这些视频，补传后报告会补全' : '主要视频已齐，还可以补传'}</b><ul>` +
-      rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}
-        <small>能补上：${esc(m.items.join('、'))}</small></div><button class="ghost" data-goto="${m.slot}">${m.status==='error'?'重新上传':'去上传'}</button></li>`).join('') + `</ul></div>`;
-  }
-  h += `<h3>分项得分</h3>` + rp.dims.map(d => {
-    const ok = d.value != null;
-    return `<div class="dim"><span>${esc(d.label)}</span><span class="t">${ok ? `<i style="width:${d.value}%"></i>` : ''}</span>
-      <span class="v">${ok ? Math.round(d.value) : '—'}</span>
-      <span class="why">${ok ? esc(d.formula) + (d.note ? '；' + esc(d.note) : '') :
-        `<span class="st ${d.state}">${STATE_TXT[d.state]}</span> ${esc(whyText(d))}`}</span></div>`;
-  }).join('');
-  rp.sections.forEach(sec => { h += `<h3>${esc(sec.title)}</h3><table>${sec.items.map(itemRow).join('')}</table>`; });
-  h += `<div class="blank">暂时留空的项（现有姿态模型算不出）：${esc(rp.blank.join('、'))}。${esc(rp.blank_note)}</div><div class="note">${esc(rp.formula_note)}</div>`;
-  h += `<h3>各视频详情</h3>` + Object.keys(st.detail).map(s => {
-    const d = st.detail[s], groups = {};
-    d.metrics.forEach(m => (groups[m.group] ??= []).push(m));
-    const u = `/api/cases/${caseId}/slots/${s}`;
-    return `<details class="dtl"><summary><b>${esc(SLOT_NAME[s])}</b></summary>
-      <video src="${u}/video" controls playsinline preload="metadata"></video>
-      <div class="warn" ${d.warnings.length ? '' : 'hidden'}>${d.warnings.map(w=>`<p>⚠ ${esc(w)}</p>`).join('')}</div>
-      ${Object.entries(groups).map(([g, ms]) => `<h3>${esc(g)}</h3><table>${ms.map(m => `<tr><td>${esc(m.label)}<span class="h">${esc(m.hint)}</span></td>
-        <td class="v">${m.value == null ? '<span class="na">—</span>' : esc(num(m.value)) + '<small>' + esc(m.unit) + '</small>'}</td></tr>`).join('')}</table>`).join('')}
-      ${d.interactive ? `<div class="series" data-url="${u}/series"></div>` :
-        `<img class="chart" src="${u}/chart" alt="${esc(SLOT_NAME[s])}曲线图">`}
-      <div class="meta">${esc(JSON.stringify(d.meta))}</div></details>`;
-  }).join('');
-  h += `<div class="note">结果和视频在服务器上保留 24 小时，原始视频分析完即删除。本报告为视频计算的体态参考，不能替代医生诊断。</div>`;
-  disposeCharts();
-  box.innerHTML = h;
+function showAnalysis(slot){
+  const d = details[slot];
+  if (!d) return;
+  const url = `/api/cases/${caseId}/slots/${slot}`;
+  const groups = {};
+  for (const m of d.metrics) (groups[m.group] ??= []).push(m);
+  $('#analysis-title').textContent = SLOT_NAME[slot] + ' · 视频分析';
+  const box = $('#analysis');
+  box.innerHTML = `<video src="${url}/video" controls playsinline preload="metadata"></video>
+    ${d.warnings.length ? `<div class="warn">${d.warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</div>` : ''}
+    ${d.interactive ? `<div class="series" data-url="${url}/series"></div>` :
+      `<img class="chart" src="${url}/chart" alt="${esc(SLOT_NAME[slot])}曲线图">`}
+    ${Object.entries(groups).map(([name, rows]) => `<h3>${esc(name)}</h3><table>${rows.map(itemRow).join('')}</table>`).join('')}
+    <div class="note">${esc(d.meta.fps)} 帧/秒 · 共 ${esc(d.meta.frames)} 帧</div>`;
+  viewer.showModal();
+  viewer.scrollTop = 0;
   disposeCharts = bindCharts(box);
-  box.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
-    const el = $('#slot-' + b.dataset.goto); el.scrollIntoView({behavior:'smooth', block:'center'});
-    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);
+}
+$('#close').onclick = () => viewer.close();
+viewer.addEventListener('close', () => {
+  hideTip();
+  disposeCharts();
+  $('#analysis video')?.pause();
+  $('#analysis').replaceChildren();
+});
+
+function render(st){
+  details = st.detail;
+  const rp = st.report;
+  const empty = !Object.keys(details).length && !rp.missing.some(m => m.status === 'error');
+  $('#empty').hidden = !empty;
+  const box = $('#report');
+  box.hidden = empty;
+  if (empty) return;
+  let h = '';
+  if (rp.missing.length){
+    h += `<div class="miss"><b>补传视频后可完善下列指标</b><ul>` +
+      rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}
+        <small>能补上：${esc(m.items.join('、'))}</small></div><button class="ghost" data-goto="${m.slot}">${m.status==='error'?'重新上传':'去上传'}</button></li>`).join('') + '</ul></div>';
+  }
+  h += '<div class="note">点指标旁的问号查看计算方法。角度来自二维画面，数值经过平滑处理，缺失帧可能含插值。</div>';
+  for (const sec of rp.sections) {
+    h += `<h3>${esc(sec.title)}${sec.key === 'walk_front' ? ' · 补充' : ''}</h3><table>${sec.items.map(itemRow).join('')}</table>`;
+  }
+  h += `<h3>评分与评语</h3><div class="evaluation">${[...rp.dims.map(d=>d.label+'得分'),'动作得分','动作评语'].map(name=>`<span>${esc(name)}</span>`).join('')}</div>
+    <div class="note">结果和视频保留 24 小时。视频计算结果仅供参考，不能替代医生诊断。</div>`;
+  hideTip();
+  box.innerHTML = h;
+  box.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
+    const el = $('#slot-' + b.dataset.goto);
+    if (el.parentElement.matches('details')) el.parentElement.open = true;
     el.querySelector('details').open = true;
-  }));
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+    el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);
+  });
 }
 init();
 </script>

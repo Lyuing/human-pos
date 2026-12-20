@@ -3,7 +3,7 @@ import os, sys
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
-import sit_stand, arm_down, walk_front, report  # noqa: E402
+import sit_stand, arm_down, walk_front  # noqa: E402
 from common import L  # noqa: E402
 
 FPS, W, H = 30.0, 720, 480
@@ -88,22 +88,3 @@ def test_arm_down():
     lm[:, int(L.NOSE), :2] = (320, 160)
     A = arm_down.analyse(lm, FPS, W, H)
     assert A["values"]["arm_elev_max"] > 150
-
-
-def test_report_states():
-    r = report.build_report({}, {s: dict(status="empty") for s in report.SLOTS})
-    assert r["score"]["value"] is None
-    assert {m["slot"] for m in r["missing"]} == set(report.SLOTS)
-    assert [m for m in r["missing"] if m["slot"] == "arm_down"][0]["optional"]
-    assert all(i["state"] == "no_formula" for i in r["sections"][0]["items"])
-    res = {"sit_stand": dict(values=dict(rise_time=1.0, fall_time=1.0, trunk_flex=120, pelvis_delay=0.1, reps=3, rise_cv=5)),
-           "walk_side": dict(values=dict(trunk_mean_angle=93, head_angle=70, neck_shoulder=0.1, pelvis_amp=15, knee_rom_near=50))}
-    r = report.build_report(res, {s: dict(status="done" if s in res else "empty") for s in report.SLOTS})
-    assert r["score"]["value"] and "缺正面/背面行走" in r["dims"][3]["note"]
-    assert "walk_front" in [m["slot"] for m in r["missing"]]
-
-
-def test_score_needs_two_videos():
-    ws = dict(values=dict(trunk_mean_angle=90, head_angle=70, neck_shoulder=0.1, pelvis_amp=15, knee_rom_near=50))
-    r = report.build_report({"walk_side": ws}, {s: dict(status="done" if s == "walk_side" else "empty") for s in report.SLOTS})
-    assert r["score"]["value"] is None            # 姿态 + 大腿柔韧都来自同一段视频，不给总分

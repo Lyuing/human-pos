@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from common import probe_duration
 from pipeline import run_slot
-from report import build_report
+from report import build_report, detail_metrics
 from slots import COMMON_TIPS, SLOTS
 
 DATA_DIR = os.getenv("DATA_DIR", "/data")
@@ -196,7 +196,8 @@ def case_state(cid: str):
         if st["status"] == "done" and os.path.exists(p):
             r = json.load(open(p, encoding="utf-8"))
             results[s] = r
-            detail[s] = dict(interactive=r.get("interactive", False), metrics=r["metrics"], warnings=r["warnings"], meta=r["meta"])
+            detail[s] = dict(interactive=r.get("interactive", False), metrics=detail_metrics(r["metrics"]),
+                             warnings=r["warnings"], meta=r["meta"])
         elif st["status"] == "done":
             st.update(status="error", message="结果文件丢失，请重新上传")
     return dict(case_id=cid, slots=slot_state, detail=detail, report=build_report(results, slot_state))

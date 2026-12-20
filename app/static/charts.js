@@ -104,30 +104,29 @@ function mountCharts(host, video, {times, panels}) {
 }
 
 function bindCharts(box) {
+  const host = box.querySelector('.series');
+  if (!host) return () => {};
   const controller = new AbortController();
   const {signal} = controller;
-  const cleanups = [];
-  box.querySelectorAll('.series').forEach(host => {
-    const details = host.closest('details');
-    let loaded = false;
-    async function load() {
-      if (!details.open || loaded) return;
-      loaded = true;
-      host.textContent = '正在加载曲线…';
-      try {
-        const response = await fetch(host.dataset.url, {signal});
-        if (!response.ok) throw new Error(response.status);
-        const data = await response.json();
-        if (!signal.aborted) cleanups.push(mountCharts(host, details.querySelector('video'), data));
-      } catch (error) {
-        if (signal.aborted) return;
-        loaded = false;
-        host.textContent = '曲线加载失败，请收起后重新展开。';
-        console.error(error);
+  let dispose;
+  async function load() {
+    host.textContent = '正在加载曲线…';
+    try {
+      const response = await fetch(host.dataset.url, {signal});
+      if (!response.ok) throw new Error(response.status);
+      const data = await response.json();
+      if (signal.aborted) return;
+      for (const panel of data.panels) {
+        panel.title = panel.title.replace('胸背弯曲代理角', '耳肩髋偏折角');
+        for (const line of panel.lines) line.name = line.name.replace('胸背弯曲代理角', '耳肩髋偏折角');
       }
+      dispose = mountCharts(host, box.querySelector('video'), data);
+    } catch (error) {
+      if (signal.aborted) return;
+      host.textContent = '曲线加载失败，请关闭后重新打开。';
+      console.error(error);
     }
-    details.addEventListener('toggle', load, {signal});
-    load();
-  });
-  return () => { controller.abort(); cleanups.forEach(fn => fn()); };
+  }
+  load();
+  return () => { controller.abort(); dispose?.(); };
 }
