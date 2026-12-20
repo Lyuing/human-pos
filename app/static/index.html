@@ -15,14 +15,20 @@
     --teal:#3fc1bb; --teal-d:#7ad9d4; --amber:#f0a040; --warn-bg:#3a2c10; --warn-ink:#f3cf8b; --err:#ff8a80; --ok:#6fd08c; }
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);
+body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:var(--bg);color:var(--ink);
   font:15px/1.6 -apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
-header{padding:20px clamp(16px,4vw,40px) 4px}
+header{padding:8px clamp(16px,4vw,40px);background:var(--panel);border-bottom:1px solid var(--line)}
 h1{font-size:22px;margin:0;letter-spacing:.02em}
-header p{margin:2px 0 0;color:var(--mute);font-size:13px}
-main{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:20px;padding:16px clamp(16px,4vw,40px) 40px;align-items:start}
-@media (max-width:900px){main{grid-template-columns:1fr}}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+main{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:20px;padding:12px clamp(16px,4vw,40px)}
+.panel{min-width:0;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+@media (max-width:900px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;overflow-y:auto}
+  .panel{overflow:visible}
+}
+@media (max-width:480px){
+  h1{font-size:17px}
+  header #open-guide{padding:4px 7px;font-size:12px}
+}
 h2{font-size:15px;margin:0 0 10px}
 h3{font-size:14px;margin:18px 0 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 button{font:inherit;border:0;border-radius:var(--r);background:var(--teal);color:#fff;padding:10px 16px;cursor:pointer}
@@ -84,7 +90,6 @@ dialog{background:var(--panel);color:var(--ink);width:min(900px,96vw);max-height
 dialog::backdrop{background:#061c2c99}
 dialog .sh{position:sticky;top:0;background:var(--panel);padding:12px 18px;z-index:5;border-bottom:1px solid var(--line)}
 #analysis{padding:0 18px 18px}
-body:has(dialog[open]){overflow:hidden}
 .extra{margin:12px 0}
 .extra summary{margin-bottom:8px}
 .pick button{white-space:nowrap}
@@ -99,8 +104,8 @@ td.v{white-space:normal}
 #guide[open]{display:flex;flex-direction:column}
 #guide .sh{position:static}
 #guide h2{font-size:18px;margin:0}
-.guide-intro{padding:10px 18px 14px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
-#filters{margin-top:10px;gap:6px}
+.guide-intro{padding:8px 18px;font-size:13px;color:var(--mute);border-bottom:1px solid var(--line)}
+#filters{gap:6px}
 #filters button{color:var(--mute);padding:5px 10px;font-size:13px;background:var(--bg)}
 #filters [aria-pressed=true]{color:var(--panel);background:var(--teal)}
 .guide-scroll{overflow:auto;overscroll-behavior:contain;min-height:0}
@@ -108,11 +113,11 @@ td.v{white-space:normal}
 #guide thead th{position:sticky;top:0;background:var(--panel);color:var(--mute);font-size:12px;box-shadow:0 1px var(--line)}
 #guide th,#guide td{padding:10px 16px}
 #guide tbody th{background:color-mix(in srgb,var(--teal) 9%,var(--panel));color:var(--teal-d);font-size:13px}
-#guide td:first-child{width:24%;font-weight:600}
+#guide tr:not(.group) td:first-child{width:24%;font-weight:600}
 #guide td:nth-child(2){width:19%}
 #guide td small{display:block;font-weight:400;color:var(--mute)}
 #guide .chip{display:inline-block}
-#guide .guide-advice{background:var(--bg);padding:12px 16px;font-size:13px;margin:0}
+#guide .guide-advice{font-weight:400;width:auto;background:var(--bg);padding:12px 16px;font-size:13px;margin:0}
 @media(max-width:680px){
   #guide .guide-intro{padding:8px 12px}
   #guide thead{display:none}
@@ -132,7 +137,6 @@ td.v{white-space:normal}
   <div class="headline"><h1>脊柱平衡视频评估</h1>
     <button class="ghost" id="open-guide" aria-haspopup="dialog" aria-controls="guide">指标实现说明</button>
   </div>
-  <p>按动作上传视频，点“开始分析”；还缺哪些视频，报告里会提示。</p>
 </header>
 <main>
   <section class="panel" aria-label="上传视频">
@@ -153,7 +157,6 @@ td.v{white-space:normal}
 <dialog id="guide" aria-labelledby="guide-title">
   <div class="sh"><h2 id="guide-title">报告指标实现说明</h2><button id="close-guide" class="ghost" autofocus>关闭</button></div>
   <div class="guide-intro">
-    主报告使用举臂放下、坐到站、侧面行走三段视频。正面或背面行走仅补充膝角。公式基于二维视频估算，实际能否测得取决于动作和画面质量。
     <div id="filters" role="group" aria-label="筛选指标"></div>
   </div>
   <div class="guide-scroll" tabindex="0" aria-label="指标清单">
@@ -436,7 +439,7 @@ function renderGuide(rows, selected = 0){
       group = row.group;
       html += `<tr class="group"><th colspan="3">${esc(group)}${row.slot === 'walk_front' ? ' · 选填' : ''}</th></tr>`;
       if (row.kind === 'advice') {
-        html += '<tr class="group"><td colspan="3" class="guide-advice"><b>需要接入 AI 大模型吗？</b> 不必。可采用医生审核的模板，也可由模型辅助整理文字。模型无法补测缺失数据、确定评分标准或代替医生评估。当前未接入大模型。</td></tr>';
+        html += '<tr class="group"><td colspan="3" class="guide-advice">需要接入 AI 大模型吗？不必。可采用医生审核的模板，也可由模型辅助整理文字。模型无法补测缺失数据、确定评分标准或代替医生评估。当前未接入大模型。</td></tr>';
       }
     }
     const [status, color] = guideKinds[row.kind];
