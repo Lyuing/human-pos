@@ -205,7 +205,7 @@ async function init(){
   renderGuide(info.guide);
   info.slots.forEach(s => SLOT_NAME[s.slot] = s.title);
   const cards = Object.fromEntries(info.slots.map(s => [s.slot, slotHTML(s)]));
-  $('#slots').innerHTML = cards.arm_down + cards.sit_stand + cards.walk_side +
+  $('#slots').innerHTML = cards.walk_side + cards.arm_down + cards.sit_stand +
     `<details class="extra"><summary>选填 · 正面 / 背面行走（补充左右膝外侧投影角）</summary>${cards.walk_front}</details>`;
   info.slots.forEach(({slot}) => $('#view-'+slot).onclick = () => showAnalysis(slot));
   $('#common').innerHTML = info.common_tips.map(t=>`<li>${esc(t)}</li>`).join('') +
