@@ -37,6 +37,12 @@ button.ghost{background:transparent;color:var(--teal-d);border:1px solid var(--t
 button:disabled{opacity:.45;cursor:not-allowed}
 button:focus-visible,summary:focus-visible,a:focus-visible,label:focus-within{outline:2px solid var(--amber);outline-offset:2px}
 .slot{border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:10px;scroll-margin-top:12px}
+.slot.dragging{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 8%,var(--panel));outline:2px dashed var(--teal);outline-offset:-4px}
+.slot .chip{margin-left:auto}
+.slot .sh{flex-wrap:wrap;gap:6px}
+button.shoot{padding:2px 7px;font-size:12px;line-height:1.5;color:var(--teal-d);background:color-mix(in srgb,var(--teal) 10%,var(--panel))}
+.slot .tips{margin-bottom:10px}
+.smsg:empty{display:none}
 .slot.flash{border-color:var(--amber);box-shadow:0 0 0 2px color-mix(in srgb,var(--amber) 30%,transparent)}
 .sh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sh b{font-size:14px}
@@ -49,7 +55,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,label:focus-within{ou
 details summary{cursor:pointer;font-size:13px;color:var(--teal-d)}
 ul.tips{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
 ul.tips li{margin:3px 0}
-.pick{display:flex;align-items:center;gap:10px;margin-top:8px}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
 .pick label{border:1px solid var(--teal);color:var(--teal-d);border-radius:var(--r);padding:5px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
 .fname{font-size:12px;color:var(--mute);word-break:break-all}
@@ -183,12 +189,12 @@ let caseId = null, info = null, files = {}, local = {}, polling = false;
 
 function slotHTML(s){
   return `<div class="slot" id="slot-${s.slot}" data-slot="${s.slot}">
-    <div class="sh"><b>${esc(s.title)}</b><span class="chip" id="chip-${s.slot}">未上传</span></div>
+    <div class="sh"><b>${esc(s.title)}</b><button type="button" class="shoot" aria-expanded="false" aria-controls="tips-${s.slot}">怎么拍</button><span class="chip" id="chip-${s.slot}">未上传</span></div>
     <div class="feeds">用于：${esc(s.feeds)}</div>
-    <details><summary>怎么拍</summary><ul class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>
-    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4" data-slot="${s.slot}"></label><button class="ghost" id="view-${s.slot}" hidden>查看分析</button><span class="fname" id="fn-${s.slot}"></span></div>
+    <ul hidden id="tips-${s.slot}" class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv,.webm" data-slot="${s.slot}"></label><button class="ghost" id="view-${s.slot}" hidden>查看分析</button><span class="fname" id="fn-${s.slot}">或拖入视频到此卡片</span></div>
     <div class="bar" id="bar-${s.slot}"><i></i></div>
-    <div class="smsg" id="sm-${s.slot}"></div>
+    <div class="smsg" role="status" id="sm-${s.slot}"></div>
   </div>`;
 }
 function setChip(slot, key, extra){
@@ -210,14 +216,65 @@ async function init(){
   info.slots.forEach(({slot}) => $('#view-'+slot).onclick = () => showAnalysis(slot));
   $('#common').innerHTML = info.common_tips.map(t=>`<li>${esc(t)}</li>`).join('') +
     `<li>单个视频不超过 ${info.limits.max_seconds} 秒、${info.limits.max_mb} MB</li>`;
-  document.querySelectorAll('input[type=file]').forEach(inp => inp.addEventListener('change', () => {
-    const f = inp.files[0], s = inp.dataset.slot; if (!f) return;
-    files[s] = f; local[s] = 'selected';
-    $('#fn-'+s).textContent = f.name; $('#sm-'+s).textContent = ''; $('#sm-'+s).className = 'smsg';
-    setChip(s, 'selected'); setBar(s, null); refreshGo();
-  }));
+  document.querySelectorAll('.slot').forEach(bindSlot);
   const m = location.hash.match(/case=([0-9a-f]+)/);
   if (m){ caseId = m[1]; try { await poll(); } catch(e){ polling = false; caseId = null; history.replaceState(null,'',location.pathname); } }
+}
+
+function bindSlot(card){
+  const slot = card.dataset.slot;
+  const input = card.querySelector('input');
+  const help = card.querySelector('.shoot');
+  const tips = card.querySelector('.tips');
+  help.onclick = () => {
+    tips.hidden = !tips.hidden;
+    help.setAttribute('aria-expanded', String(!tips.hidden));
+  };
+
+  function select(list){
+    const message = card.querySelector('.smsg');
+    const file = list[0];
+    let error = '';
+    if (polling) error = '正在处理视频，请稍后再选择。';
+    else if (list.length !== 1) error = '每个动作请拖入一个视频文件。';
+    else if (!/\.(mp4|mov|m4v|avi|mkv|webm)$/i.test(file.name)) error = '支持 MP4、MOV、M4V、AVI、MKV 和 WebM 视频。';
+    else if (!file.size || file.size > info.limits.max_mb * 1024 * 1024) error = `请选择非空且不超过 ${info.limits.max_mb} MB 的视频。`;
+    message.textContent = error;
+    message.classList.toggle('err', !!error);
+    if (error) return;
+    files[slot] = file;
+    local[slot] = 'selected';
+    card.querySelector('.fname').textContent = file.name;
+    setChip(slot, 'selected');
+    setBar(slot, null);
+    refreshGo();
+  }
+
+  input.onchange = () => {
+    if (input.files.length) select(input.files);
+    input.value = '';
+  };
+  card.ondragover = e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = polling ? 'none' : 'copy';
+    card.classList.toggle('dragging', !polling);
+  };
+  card.ondragleave = e => {
+    if (!card.contains(e.relatedTarget)) card.classList.remove('dragging');
+  };
+  card.ondrop = e => {
+    e.preventDefault();
+    card.classList.remove('dragging');
+    select(e.dataTransfer.files);
+  };
+}
+
+// 防止误放在卡片外的文件替换当前报告页面。
+for (const event of ['dragover', 'drop']) {
+  window.addEventListener(event, e => {
+    if (e.dataTransfer.types.includes('Files')) e.preventDefault();
+  });
 }
 
 function upload(slot, file){
@@ -380,7 +437,8 @@ function render(st){
   box.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
     const el = $('#slot-' + b.dataset.goto);
     if (el.parentElement.matches('details')) el.parentElement.open = true;
-    el.querySelector('details').open = true;
+    const help = el.querySelector('.shoot');
+    if (help.getAttribute('aria-expanded') === 'false') help.click();
     el.scrollIntoView({behavior:'smooth', block:'center'});
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);
   });
