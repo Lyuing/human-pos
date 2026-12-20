@@ -55,10 +55,10 @@ button.shoot{padding:2px 7px;font-size:12px;line-height:1.5;color:var(--teal-d);
 details summary{cursor:pointer;font-size:13px;color:var(--teal-d)}
 ul.tips{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:13px}
 ul.tips li{margin:3px 0}
-.pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
+.pick{display:flex;align-items:center;gap:10px;margin-top:8px}
 .pick label{border:1px solid var(--teal);color:var(--teal-d);border-radius:var(--r);padding:5px 12px;cursor:pointer;font-size:13px;white-space:nowrap}
 .pick input{position:absolute;opacity:0;width:1px;height:1px}
-.fname{font-size:12px;color:var(--mute);word-break:break-all}
+.fname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mute)}
 .bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:8px;display:none}
 .bar i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
 .smsg{font-size:12px;color:var(--mute);margin-top:4px;min-height:18px}
@@ -98,7 +98,8 @@ dialog .sh{position:sticky;top:0;background:var(--panel);padding:12px 18px;z-ind
 #analysis{padding:0 18px 18px}
 .extra{margin:12px 0}
 .extra summary{margin-bottom:8px}
-.pick button{white-space:nowrap}
+.pick button{margin-left:auto;flex:none;white-space:nowrap;background:#0f7c78;color:#fff;padding:6px 12px;font-size:13px}
+.pick button:hover{background:#09635f}
 button.help{color:var(--teal-d);background:transparent;border:1px solid var(--teal);border-radius:50%;width:20px;height:20px;line-height:18px;padding:0;font-size:13px;margin-left:6px}
 .tip{position:fixed;z-index:12;width:min(290px,85vw);padding:10px 12px;font-size:13px;color:#fff;background:#13353e;border-radius:8px;box-shadow:0 5px 16px #0002;pointer-events:none}
 #report h3{color:var(--teal-d);padding:7px 10px;background:color-mix(in srgb,var(--teal) 9%,transparent);border:0;border-radius:4px}
@@ -192,7 +193,7 @@ function slotHTML(s){
     <div class="sh"><b>${esc(s.title)}</b><button type="button" class="shoot" aria-expanded="false" aria-controls="tips-${s.slot}">怎么拍</button><span class="chip" id="chip-${s.slot}">未上传</span></div>
     <div class="feeds">用于：${esc(s.feeds)}</div>
     <ul hidden id="tips-${s.slot}" class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
-    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv,.webm" data-slot="${s.slot}"></label><button class="ghost" id="view-${s.slot}" hidden>查看分析</button><span class="fname" id="fn-${s.slot}">或拖入视频到此卡片</span></div>
+    <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv,.webm" data-slot="${s.slot}"></label><span class="fname" id="fn-${s.slot}">或拖入视频到此卡片</span><button id="view-${s.slot}" hidden>查看分析</button></div>
     <div class="bar" id="bar-${s.slot}"><i></i></div>
     <div class="smsg" role="status" id="sm-${s.slot}"></div>
   </div>`;
@@ -244,7 +245,8 @@ function bindSlot(card){
     if (error) return;
     files[slot] = file;
     local[slot] = 'selected';
-    card.querySelector('.fname').textContent = file.name;
+    const filename = card.querySelector('.fname');
+    filename.textContent = filename.title = file.name;
     setChip(slot, 'selected');
     setBar(slot, null);
     refreshGo();
