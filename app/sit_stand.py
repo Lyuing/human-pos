@@ -9,7 +9,7 @@
 """
 import numpy as np
 
-from common import (L, SIDES, crossings, num, pick_near, plt, require_detected, smooth)
+from common import (L, SIDES, crossings, num, pick_near, require_detected, smooth)
 
 
 def _pairs(starts, ends, lo_s, hi_s, fps):
@@ -100,19 +100,3 @@ def analyse(lms, fps, W, H):
     S = dict(u=u, lean=lean, t=np.arange(T) / fps, rises=rises, falls=falls, fps=fps)
     hud = lambda i: [f"躯干前倾 {lean[i]:.0f}°   髋高 {u[i] * 100:.0f}%"]
     return dict(values=values, metrics=M, warnings=warnings, meta=meta, S=S, valid=valid, hud=hud)
-
-
-def chart(S, out_png):
-    t, fps = S["t"], S["fps"]
-    fig, ax = plt.subplots(2, 1, figsize=(8, 5.6), sharex=True)
-    ax[0].plot(t, S["u"] * 100, color="#0f7c78")
-    for a, b in S["rises"]:
-        ax[0].axvspan(a / fps, b / fps, color="#e8830c", alpha=0.25)
-    for a, b in S["falls"]:
-        ax[0].axvspan(a / fps, b / fps, color="#2f6fed", alpha=0.2)
-    ax[0].set_title("髋高（0=坐，100=站；橙色=起身，蓝色=坐下）"); ax[0].set_ylabel("%")
-    ax[1].plot(t, S["lean"], color="#6a4c93"); ax[1].axhline(0, color="gray", lw=0.8)
-    ax[1].set_title("躯干前倾（正值为前倾）"); ax[1].set_ylabel("°"); ax[1].set_xlabel("时间 (s)")
-    for a in ax:
-        a.grid(alpha=0.25)
-    plt.tight_layout(); plt.savefig(out_png, dpi=120); plt.close(fig)

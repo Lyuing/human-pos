@@ -5,7 +5,7 @@
 """
 import numpy as np
 
-from common import L, angle3, num, plt, require_detected, smooth
+from common import L, angle3, num, require_detected, smooth
 
 
 def _knee_lateral(H, K, A, lat):
@@ -56,14 +56,3 @@ def analyse(lms, fps, W, H):
     S = dict(angL=angL, angR=angR, t=np.arange(T) / fps, valid=valid)
     hud = lambda i: [f"左腿 {angL[i]:.1f}°   右腿 {angR[i]:.1f}°"]
     return dict(values=values, metrics=M, warnings=warnings, meta=meta, S=S, valid=valid, hud=hud)
-
-
-def chart(S, out_png):
-    fig, ax = plt.subplots(1, 1, figsize=(8, 3.6))
-    t, v = S["t"], S["valid"]
-    ax.plot(t[v], S["angL"][v], ".", ms=3, color="#e8830c", label="左腿")
-    ax.plot(t[v], S["angR"][v], ".", ms=3, color="#2f6fed", label="右腿")
-    ax.axhline(180, color="gray", lw=0.8)
-    ax.set_title("膝外侧角（180° 为直线；>180° 外凸，<180° 内扣）"); ax.set_ylabel("°"); ax.set_xlabel("时间 (s)")
-    ax.legend(); ax.grid(alpha=0.25)
-    plt.tight_layout(); plt.savefig(out_png, dpi=120); plt.close(fig)

@@ -196,7 +196,7 @@ def case_state(cid: str):
         if st["status"] == "done" and os.path.exists(p):
             r = json.load(open(p, encoding="utf-8"))
             results[s] = r
-            detail[s] = dict(metrics=r["metrics"], warnings=r["warnings"], meta=r["meta"])
+            detail[s] = dict(interactive=r.get("interactive", False), metrics=r["metrics"], warnings=r["warnings"], meta=r["meta"])
         elif st["status"] == "done":
             st.update(status="error", message="结果文件丢失，请重新上传")
     return dict(case_id=cid, slots=slot_state, detail=detail, report=build_report(results, slot_state))
@@ -205,9 +205,11 @@ def case_state(cid: str):
 @app.get("/api/cases/{cid}/slots/{slot}/{kind}")
 def slot_file(cid: str, slot: str, kind: str):
     get_case(cid)
-    if slot not in SLOTS or kind not in ("video", "chart"):
+    files = {"video": ("skeleton.mp4", "video/mp4"), "chart": ("chart.png", "image/png"),
+             "series": ("chart.json", "application/json")}
+    if slot not in SLOTS or kind not in files:
         raise HTTPException(404)
-    name, mt = ("skeleton.mp4", "video/mp4") if kind == "video" else ("chart.png", "image/png")
+    name, mt = files[kind]
     p = os.path.join(sdir(cid, slot), name)
     if not os.path.exists(p):
         raise HTTPException(404, "文件不存在或已过期")

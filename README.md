@@ -42,7 +42,7 @@ tests/test_synth.py 合成关键点测试：cd app && python -m pytest ../tests 
 | PUT | /api/cases/{id}/videos/{slot}?  | 表单字段 `file`；slot ∈ walk_side / walk_front / sit_stand / arm_down；重传会作废该位旧结果 |
 | POST | /api/cases/{id}/analyze | 分析所有“已上传、未分析”的视频位 |
 | GET | /api/cases/{id} | 各位状态与进度、各位指标详情、合成后的 `report` |
-| GET | /api/cases/{id}/slots/{slot}/video / chart | 骨骼线视频 / 曲线图 |
+| GET | /api/cases/{id}/slots/{slot}/{kind} | video 骨骼线视频、series 逐帧 JSON、chart 旧版 PNG |
 
 ## 报告项与来源
 
@@ -79,3 +79,7 @@ tests/test_synth.py 合成关键点测试：cd app && python -m pytest ../tests 
 - 所有评分阈值都是占位，没有医院常模；总分没有临床意义，直到阈值被替换。
 - 单人、固定机位；斜拍、多人、遮挡严重时结果不可靠，页面会给出提示。
 - 任务队列在进程内存里，必须单进程运行；重启后排队中的任务需重新点分析（已上传的视频会保留）。
+
+## 交互曲线
+
+展开各视频详情后，页面使用本地 Apache ECharts 5.6.0 加载逐帧数据。点击曲线区域可定位骨骼视频，拖动滑块同步缩放同一视频的各图，支持导出 PNG 和 CSV。侧面行走仅展示分析窗口，时间仍从视频起点计算。旧结果缺少逐帧数据，继续显示 PNG。

@@ -8,11 +8,6 @@ import cv2
 import numpy as np
 import mediapipe as mp
 from scipy.signal import savgol_filter
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-from matplotlib import font_manager as fm
 from PIL import Image, ImageDraw, ImageFont
 
 MAX_SIDE = int(os.getenv("MAX_SIDE", "960"))
@@ -28,10 +23,6 @@ def _find_font():
 
 
 FONT_PATH = _find_font()
-if FONT_PATH:
-    fm.fontManager.addfont(FONT_PATH)
-    plt.rcParams["font.sans-serif"] = [fm.FontProperties(fname=FONT_PATH).get_name()]
-plt.rcParams["axes.unicode_minus"] = False
 
 SIDES = {
     "L": dict(hip=L.LEFT_HIP, knee=L.LEFT_KNEE, ankle=L.LEFT_ANKLE, sh=L.LEFT_SHOULDER, ear=L.LEFT_EAR,

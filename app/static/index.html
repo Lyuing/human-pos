@@ -84,6 +84,9 @@ td .h{display:block;color:var(--mute);font-size:12px}
 .blank{font-size:13px;color:var(--mute);margin-top:12px}
 .note{margin-top:14px;font-size:12px;color:var(--mute)}
 video{width:100%;max-height:60vh;background:#000;border-radius:var(--r);display:block;margin-top:8px}
+.plot{margin-top:14px;height:257px;position:relative}
+.playhead{position:absolute;top:58px;bottom:62px;width:2px;background:#dc3749;pointer-events:none}
+.series button{margin:8px 6px 0 0}
 img.chart{width:100%;border-radius:var(--r);margin-top:12px;background:#fff}
 .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:var(--r);padding:8px 12px;margin:10px 0 0;font-size:13px}
 .warn p{margin:3px 0}
@@ -112,6 +115,8 @@ img.chart{width:100%;border-radius:var(--r);margin-top:12px;background:#fff}
   </section>
 </main>
 
+<script src="/echarts/dist/echarts.min.js"></script>
+<script src="/charts.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -224,6 +229,7 @@ function whyText(d){
   return d.state === 'need_video' ? '需要：' + d.slots.map(s => SLOT_NAME[s]).join(' 或 ') : '';
 }
 
+let disposeCharts = () => {};
 function render(st){
   const rp = st.report, any = Object.values(st.slots).some(v => v.status === 'done');
   if (!any && !rp.missing.some(m => m.status === 'error')){ return; }
@@ -255,11 +261,14 @@ function render(st){
       <div class="warn" ${d.warnings.length ? '' : 'hidden'}>${d.warnings.map(w=>`<p>⚠ ${esc(w)}</p>`).join('')}</div>
       ${Object.entries(groups).map(([g, ms]) => `<h3>${esc(g)}</h3><table>${ms.map(m => `<tr><td>${esc(m.label)}<span class="h">${esc(m.hint)}</span></td>
         <td class="v">${m.value == null ? '<span class="na">—</span>' : esc(num(m.value)) + '<small>' + esc(m.unit) + '</small>'}</td></tr>`).join('')}</table>`).join('')}
-      <img class="chart" src="${u}/chart" alt="${esc(SLOT_NAME[s])}曲线图">
+      ${d.interactive ? `<div class="series" data-url="${u}/series"></div>` :
+        `<img class="chart" src="${u}/chart" alt="${esc(SLOT_NAME[s])}曲线图">`}
       <div class="meta">${esc(JSON.stringify(d.meta))}</div></details>`;
   }).join('');
   h += `<div class="note">结果和视频在服务器上保留 24 小时，原始视频分析完即删除。本报告为视频计算的体态参考，不能替代医生诊断。</div>`;
+  disposeCharts();
   box.innerHTML = h;
+  disposeCharts = bindCharts(box);
   box.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => {
     const el = $('#slot-' + b.dataset.goto); el.scrollIntoView({behavior:'smooth', block:'center'});
     el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800);

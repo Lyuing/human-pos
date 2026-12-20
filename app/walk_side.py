@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.signal import find_peaks
 
-from common import (L, SIDES, angle3, longest_run, num, pick_near, plt, require_detected, smooth)
+from common import (L, SIDES, angle3, longest_run, num, pick_near, require_detected, smooth)
 
 
 def analyse(lms, fps, W, H):
@@ -120,22 +120,3 @@ def analyse(lms, fps, W, H):
              far_ok=far_ok, nm=nm, fm=fm_, t=t)
     hud = lambda i: [f"{nm}膝角 {kneeN[i]:.0f}°   躯干前倾 {trunk[i]:.1f}°", f"头颈角 {head_ang[i]:.0f}°"]
     return dict(values=values, metrics=M, warnings=warnings, meta=meta, S=S, valid=valid, hud=hud)
-
-
-def chart(S, out_png):
-    t, w0, w1 = S["t"], S["w0"], S["w1"]
-    sl = slice(w0, w1)
-    fig, ax = plt.subplots(3, 1, figsize=(8, 8.5), sharex=True)
-    ax[0].plot(t[sl], S["kneeN"][sl], color="#e8830c", label=f"{S['nm']}腿（近侧）")
-    if S["far_ok"]:
-        ax[0].plot(t[sl], S["kneeF"][sl], color="#2f6fed", label=f"{S['fm']}腿（远侧）")
-    ax[0].set_title("膝角（180° 为伸直）"); ax[0].set_ylabel("°"); ax[0].legend(loc="lower left")
-    ax[1].plot(t[sl], S["trunk"][sl], color="#0f7c78"); ax[1].axhline(0, color="gray", lw=0.8)
-    ax[1].set_title("躯干前倾（正值为朝行进方向前倾）"); ax[1].set_ylabel("°")
-    st = S["steps"]
-    ax[2].plot(t[sl], S["ank_sep"][sl], color="#6a4c93")
-    ax[2].plot(t[st], S["ank_sep"][st], "ro")
-    ax[2].set_title("双踝水平间距与步点"); ax[2].set_ylabel("像素"); ax[2].set_xlabel("时间 (s)")
-    for a in ax:
-        a.grid(alpha=0.25)
-    plt.tight_layout(); plt.savefig(out_png, dpi=120); plt.close(fig)

@@ -7,7 +7,7 @@
 """
 import numpy as np
 
-from common import SIDES, angle3, longest_run, num, pick_near, plt, require_detected, smooth
+from common import SIDES, angle3, longest_run, num, pick_near, require_detected, smooth
 
 
 def analyse(lms, fps, W, H):
@@ -78,16 +78,3 @@ def analyse(lms, fps, W, H):
     S = dict(elev=elev, lean=lean, kyph=kyph, t=np.arange(T) / fps, ia=ia, ib=ib)
     hud = lambda i: [f"手臂 {elev[i]:.0f}°   躯干前倾 {lean[i]:.1f}°"]
     return dict(values=values, metrics=M, warnings=warnings, meta=meta, S=S, valid=trunk_ok, hud=hud)
-
-
-def chart(S, out_png):
-    t = S["t"]
-    fig, ax = plt.subplots(3, 1, figsize=(8, 7), sharex=True)
-    for a, k, title, c in [(ax[0], "elev", "手臂抬升角（0° 下垂，180° 上举）", "#e8830c"),
-                           (ax[1], "lean", "躯干前倾（正值为前倾）", "#0f7c78"),
-                           (ax[2], "kyph", "胸背弯曲代理角（180°−耳肩髋夹角）", "#6a4c93")]:
-        a.plot(t, S[k], color=c)
-        a.axvspan(t[S["ia"]], t[S["ib"]], color="gray", alpha=0.12)
-        a.set_title(title); a.set_ylabel("°"); a.grid(alpha=0.25)
-    ax[2].set_xlabel("时间 (s)")
-    plt.tight_layout(); plt.savefig(out_png, dpi=120); plt.close(fig)
