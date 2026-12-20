@@ -11,6 +11,6 @@ services:
       MAX_VIDEO_SECONDS: "30"
       RETENTION_HOURS: "24"
       MAX_SIDE: "960"           # 分析时长边缩放到 960px
-    cpus: 3                     # 给网站/后端留 1 核
+    cpus: "${GAIT_CPUS:-1.5}"   # 默认给 2 核主机上的其他服务留 0.5 核
     mem_limit: 4g
     restart: unless-stopped
