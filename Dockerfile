@@ -9,7 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+ARG PIP_INDEX_URL=https://mirrors.cloud.tencent.com/pypi/simple
+RUN python -m pip install --index-url "$PIP_INDEX_URL" --timeout 120 --retries 5 -r requirements.txt
 
 COPY app/ ./app/
 WORKDIR /srv/app
