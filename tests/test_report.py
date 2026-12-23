@@ -10,7 +10,7 @@ from guide import indicator_guide
 class ReportTest(unittest.TestCase):
     def test_missing_and_failed(self):
         report = build_report({}, {"sit_stand": {"status": "error", "message": "失败"}})
-        self.assertEqual([m["slot"] for m in report["missing"]], ["arm_down", "sit_stand", "walk_side"])
+        self.assertEqual([m["slot"] for m in report["missing"]], ["arm_down", "sit_stand", "walk_side", "flex_side", "bend_front"])
         self.assertEqual(report["sections"][1]["items"][0]["state"], "failed")
         self.assertEqual(report["sections"][2]["items"][0]["state"], "need_video")
         self.assertTrue(all(i["hint"] for g in report["sections"] for i in g["items"]))
@@ -21,13 +21,12 @@ class ReportTest(unittest.TestCase):
                    "walk_side": dict(values=dict(trunk_mean_angle=90, head_angle=75, pelvis_amp=20, knee_rom_near=50)),
                    "arm_down": dict(values=dict(arm_elev_max=168))}
         report = build_report(results, {})
-        self.assertFalse(report["missing"])
+        self.assertEqual(len(report["missing"]), 2)
         self.assertIsNone(report["score"]["value"])
         self.assertTrue(all(d["value"] is None for d in report["dims"]))
         rows = {i["label"]: i for g in report["sections"] for i in g["items"]}
         for name in ("骨盆幅度", "骨盆延迟", "胸椎曲度 · 起始"):
-            self.assertIsNone(rows[name]["value"])
-            self.assertTrue(rows[name]["note"])
+            self.assertNotIn(name, rows)
         self.assertEqual(rows["坐下时间"]["state"], "unmeasured")
         self.assertEqual(rows["前倾与髋部上升时差"]["value"], 0.1)
         self.assertEqual(detail_metrics([dict(label="骨盆垂直起伏", value=20)]), [])
@@ -48,3 +47,24 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(sum(r["kind"] == "score" for r in rows), len(report["dims"]) + 2)
         self.assertTrue(all(r["text"] for r in rows))
         self.assertEqual(len(rows), len({(r["group"], r["label"]) for r in rows}))
+
+    def test_short_report_and_incomplete_replacement(self):
+        results = {
+            "sit_stand": dict(values=dict(rise_time=1, fall_time=1.2, pelvis_delay=.2, trunk_flex=122)),
+            "arm_down": dict(values=dict(arm_elev_max=165, trunk_lean_start=2, trunk_lean_end=5)),
+            "walk_side": dict(values=dict(trunk_mean_angle=96, trunk_range=4, cadence=108)),
+            "flex_side": dict(values=dict(forward=4, flex=58, return_error=1)),
+            "bend_front": dict(values=dict(level=2, lateral=1, left=18, right=21, difference=3)),
+        }
+        report = build_report(results, {})
+        self.assertEqual(sum(len(g["items"]) for g in report["sections"]), 18)
+        self.assertEqual(len(report["dims"]), 6)
+        self.assertEqual(report["sections"][1]["items"][2]["value"], 32)
+        self.assertEqual(report["sections"][2]["items"][0]["value"], 6)
+        self.assertEqual(report["dims"][2]["value"], 86)
+        self.assertEqual(report["score"]["value"], round(sum(
+            d["value"] * d["weight"] for d in report["dims"]) / 100))
+        results["arm_down"]["values"]["complete"] = False
+        self.assertIsNone(build_report(results, {})["score"]["value"])
+        del results["bend_front"]
+        self.assertIsNone(build_report(results, {})["dims"][2]["value"])

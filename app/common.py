@@ -15,7 +15,8 @@ L = mp.solutions.pose.PoseLandmark
 
 
 def _find_font():
-    for p in ["/usr/share/fonts/**/*CJK*Regular*.ttc", "/usr/share/fonts/**/*CJK*.ttc",
+    for p in [os.path.join(os.getenv("WINDIR", "C:/Windows"), "Fonts", "msyh.ttc"),
+              "/usr/share/fonts/**/*CJK*Regular*.ttc", "/usr/share/fonts/**/*CJK*.ttc",
               "/usr/share/fonts/**/*CJK*.otf", "/usr/share/fonts/**/*Han*Sans*.*"]:
         for f in glob.glob(p, recursive=True):
             return f

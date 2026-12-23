@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>体态与动作分析报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f6;color:#17354a;font:16px/1.6 "Microsoft YaHei",sans-serif}main{max-width:850px;margin:24px auto;background:white;padding:5%;border-radius:18px}header,h2{display:flex;align-items:center;justify-content:space-between}h1{font-size:clamp(19px,4vw,28px)}small,b{color:#087c73}small{background:#e4f6f2;padding:4px 10px;border-radius:6px}h2{font-size:18px;border-top:1px solid #dae5eb;padding-top:16px;margin-bottom:4px}section{display:grid;grid-template-columns:55% 45%;align-items:center}svg{width:100%}aside{background:#f1f8f8;padding:18px;border-radius:12px}p{margin:6px 0}footer,span{font-size:13px;color:#516b7a}article{padding:12px 0;border-bottom:1px solid #e5edef;display:grid;grid-template-columns:24% 1fr;gap:6px}footer{padding-top:15px}@media(max-width:620px){section{display:block}article{grid-template-columns:1fr}main{margin:0}}@media print{main{margin:0;padding:0}body{background:white}}
+</style><main><header><h1>体态与动作分析报告</h1><small>示例数据</small></header>
+<h2>综合表现</h2><section>
+<svg viewBox="0 0 400 330" role="img" aria-label="双肩高低差2度，左右侧弯差3度，走路前倾波动4度，放臂前倾变化2度，弯腰回正偏差1度">
+<g id="grid"></g><g fill="#17354a" font-size="14" text-anchor="middle">
+<text x="200" y="22">双肩高低差 2°</text>
+<text x="341" y="94">左右侧弯差 3°</text>
+<text x="293" y="292">走路前倾波动 4°</text>
+<text x="107" y="292">放臂前倾变化 2°</text>
+<text x="61" y="94">弯腰回正偏差 1°</text></g></svg>
+<aside><b>本次观察</b><p>站立时右肩略高。向右侧弯比向左多 3°。弯腰后站直，身体比起始姿势多前倾 1°。</p><span>每圈 1°，越靠外表示差异或波动越大。各项单独看，图形面积不代表健康程度。</span></aside></section>
+<h2>各动作测量结果</h2>
+<article><strong>自然站立</strong><div>身体前倾 <b>4°</b>　双肩连线向右抬高 <b>2°</b></div></article>
+<article><strong>弯腰再站直</strong><div>向前弯 <b>58°</b>　回正后仍比起始多前倾 <b>1°</b></div></article>
+<article><strong>左右侧弯</strong><div>向左 <b>18°</b>　向右 <b>21°</b>　相差 <b>3°</b></div></article>
+<article><strong>起身和坐下</strong><div>起身 <b>1.10 秒</b>　坐下 <b>1.40 秒</b><br><span>起身时，身体先前倾，约 0.23 秒后髋部开始明显上升。</span></div></article>
+<article><strong>举手再放下</strong><div>手臂抬到 <b>165°</b>　放下时身体前倾增加 <b>2°</b></div></article>
+<article><strong>自然行走</strong><div>走路时身体前倾约 <b>6°</b>　前倾角波动 <b>4°</b></div></article>
+<footer>以上数字仅演示报告样式。起坐用时按髋部升降的中间 80% 路程计算。视频反映身体外观与动作，不能据此判断脊柱是否侧弯。</footer></main>
+<script>
+const grid=document.querySelector('#grid'),pt=(i,v)=>[200+22*v*Math.sin(i*2*Math.PI/5),157-22*v*Math.cos(i*2*Math.PI/5)],poly=a=>a.map((v,i)=>pt(i,v).join(',')).join(' ');
+for(let j=5;j>0;j--)grid.innerHTML+='<polygon points="'+poly(Array(5).fill(j))+'" fill="'+(j%2?'#f1f8fa':'white')+'" stroke="#cddfe5"/>';
+const a=[2,3,4,2,1];a.forEach((v,i)=>grid.innerHTML+='<path d="M200 157L'+pt(i,5)+'" stroke="#cddfe5"/>');
+grid.innerHTML+='<polygon points="'+poly(a)+'" fill="#11aa9640" stroke="#008878" stroke-width="2.5"/>';
+a.forEach((v,i)=>{let [x,y]=pt(i,v);grid.innerHTML+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#008878"/>'})
+</script></html>

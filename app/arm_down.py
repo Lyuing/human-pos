@@ -66,9 +66,9 @@ def analyse(lms, fps, W, H):
                                  (np.linalg.norm(sh - hp, axis=1) + 1e-9))[trunk_ok]))
     if spread > 0.5:
         warnings.append("人物看起来是正面或背面，不是侧面；躯干前倾和耳肩髋偏折角的参考量不适用。")
-    warnings.append("本视频无法给出骨盆前倾和胸椎曲度（需要骨盆 / 脊柱标记点），这两项留空。")
 
-    values = dict(arm_side=arm, arm_elev_max=num(emax), trunk_lean_start=num(ls), trunk_lean_end=num(le), trunk_lean_max=num(lm),
+    values = dict(score_ok=bool(spread <= .5 and trunk_ok[ia:ib+1].mean() >= .85),
+                  complete=bool(len(later)), arm_side=arm, arm_elev_max=num(emax), trunk_lean_start=num(ls), trunk_lean_end=num(le), trunk_lean_max=num(lm),
                   kyph_start=num(ks), kyph_end=num(ke), kyph_max=num(km))
     M = [dict(group="单臂放下（参考量）", label="手臂抬升角（P95）", value=num(emax), unit="°", hint=f"{'左' if arm == 'L' else '右'}臂；肩腕线相对竖直向下的夹角取第 95 百分位"),
          dict(group="单臂放下（参考量）", label="躯干前倾 起始 / 结束 / 最大", value=f"{ls:.1f} / {le:.1f} / {lm:.1f}", unit="°", hint="肩髋连线偏离竖直线；正值为前倾"),

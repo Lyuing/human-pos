@@ -104,12 +104,16 @@ def analyse(lms, fps, W, H):
     add("躯干与头颈", "耳肩倾角均值", ha["mean"], "°", "耳-肩连线与水平线夹角；90° 为耳在肩正上方，不是临床颅颈角（CVA）")
     add("躯干与头颈", "耳肩水平偏移", ho["mean"] * 100, "%躯干长", "耳相对肩的水平前移量；正值为前伸")
 
+    score_ok = len(steps) >= 3 and spread <= .35 and dur >= 1.5 and speed is not None and speed > .2
+    if not score_ok:
+        warnings.append("暂不试算动态姿态控制，请正侧面固定拍摄，连续走过画面。")
     values = dict(
+        score_ok=bool(score_ok),
         trunk_mean_angle=num(90 + tr["mean"]),     # 报告"躯干平均"：90° 为直立，>90° 为前倾（按样例数值反推的约定）
         head_angle=num(ha["mean"]),                # 报告"头部前伸"：耳-肩线与水平线夹角
         neck_shoulder=num(ho["mean"], 3),          # 报告"颈肩距离"：耳相对肩的水平偏移 / 躯干长
         knee_rom_near=num(kN["rom"]), knee_rom_far=num(kF["rom"]) if far_ok else None,
-        cadence=num(cadence), steps=int(len(steps)))
+        trunk_range=num(tr["rom"]), cadence=num(cadence), steps=int(len(steps)))
     meta = dict(fps=num(fps), frames=T, valid_frames=int(valid.sum()), size=[W, H], near_side=near,
                 far_side_visible=bool(far_ok), direction="左→右" if direction == 1 else "右→左",
                 walking_window_s=[num(t[w0]), num(t[w1 - 1])], side_view_spread=num(spread, 3))

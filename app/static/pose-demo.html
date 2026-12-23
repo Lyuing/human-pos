@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>脊柱功能评估 · 示例报告</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f8;color:#183549;font:15px/1.6 "Microsoft YaHei",sans-serif;--teal:#007d73;--line:#dfe8eb}
+main{max-width:1120px;margin:auto;padding:24px 28px 44px}header,.row,nav,.label{display:flex;align-items:center;justify-content:space-between;gap:10px}header{margin-bottom:20px}h1,h2,h3,p{margin:0}h1{font-size:26px;letter-spacing:1px}h2{font-size:19px}h3{font-size:16px}small,footer,p{color:#587181;font-size:13px}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;border-radius:8px}button:hover{background:#e6f5f2}button:focus-visible{outline:3px solid #34b4ad}
+.pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:6px;background:#e1f5f0;color:#036f64;white-space:nowrap}.future{background:#fff2dd;color:#92560b}header button,nav{background:white;border:1px solid var(--line);padding:7px 15px;font-size:13px}section,article{background:white;border:1px solid var(--line);border-radius:18px}
+section{overflow:hidden;display:grid;grid-template-columns:27% 41% 32%;align-items:center}
+.summary{background:linear-gradient(145deg,#133748,#075c60);padding:28px;color:white;align-self:stretch;display:flex;flex-direction:column;justify-content:center}
+.summary p,.summary small{color:#d1e7e8}.summary b{font:bold 76px/1.25 Arial;letter-spacing:-3px}.summary hr{width:100%;border:0;border-top:1px solid #ffffff38;margin:20px 0}.summary h3{margin-bottom:6px;color:#95e9d7}
+#radar{width:100%;display:block}.dims{padding:20px 22px 20px 0}.dims button{display:block;padding:8px 12px;width:100%;font-size:14px}.dims button[aria-pressed=true]{background:#e8f6f3;color:#006f64}.dims b{font:600 17px Arial}.track{display:block;margin-top:5px;background:#e5eeef;height:5px;border-radius:10px}.track i{display:block;background:#16a898;height:100%;border-radius:10px}.dims p{padding:5px 12px}
+#focus{grid-column:1/-1;padding:14px 25px;background:#f9fcfc;border-top:1px solid var(--line);font-size:14px}#focus strong{color:var(--teal);margin-right:14px}
+.tools{margin:26px 0 14px}nav{padding:3px;border-radius:10px;gap:2px}nav button{padding:6px 12px}nav button[aria-pressed=true]{background:#0b776f;color:white}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}article{padding:18px 20px;border-radius:14px}article .row{margin-bottom:12px}article svg{width:40px;height:44px;background:#eff8f7;border-radius:10px;margin-right:10px}.label{justify-content:start;gap:0}
+.metric{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#536c7b;padding:6px 0;border-top:1px solid #edf2f4}.metric b{font:600 19px Arial;color:#17384a}.metric small{margin-left:4px}details{margin-top:8px;font-size:13px;color:var(--teal)}summary{cursor:pointer}details p{padding:6px 0}footer{margin-top:18px}#info{padding:0 0 12px}
+@media(max-width:880px){section{grid-template-columns:55% 45%}.summary{grid-column:1/-1;display:grid;grid-template-columns:1fr 2fr;align-items:center;gap:15px;padding:18px}.summary b{font-size:52px}.summary hr{display:none}#cards{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){main{padding:14px}h1{font-size:20px}header button{padding:6px 9px}section,#cards{display:block}.summary{grid-template-columns:42% 58%;gap:0;padding:16px}.summary h2{font-size:15px}.summary b{font-size:44px}.dims{display:grid;grid-template-columns:1fr 1fr;padding:0 8px 12px}.dims p{grid-column:1/-1}.dims button{font-size:13px;padding:8px}.tools{align-items:start;flex-direction:column;margin-top:20px}nav{width:100%}nav button{flex:1;padding:6px 2px}article{margin-bottom:12px}#focus{padding:14px}}
+@media print{body{background:white;print-color-adjust:exact}main{padding:0}header button,nav,details,.dims p{display:none}article{break-inside:avoid}#cards{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<header><div><h1>脊柱功能评估报告</h1><p>示例报告　·　所有数值均为模拟数据</p></div><button onclick="window.print()">打印报告</button></header>
+<section>
+<div class="summary"><div><h2>综合得分示例</h2><b id="score"></b> / 100</div><hr><div><h3>本次观察</h3><p>起身时，身体先前倾，约 0.23 秒后髋部明显上升。向右侧弯比向左多 3°，弯腰回正后比开始时多前倾 1°。</p></div></div>
+<svg id="radar" viewBox="0 0 420 332" role="img" aria-label="六项模拟得分雷达图"></svg>
+<div class="dims"><p>选择维度，查看相关动作</p><div id="buttons" style="display:contents"></div></div>
+<div id="focus" aria-live="polite"></div>
+</section>
+<div class="row tools"><h2>动作与测量指标</h2><nav aria-label="筛选动作"></nav></div>
+<p id="info"></p><div id="cards"></div>
+<footer>“已支持”表示当前程序可从合格视频估算相应参数。此页未读取个人视频。六项分数为演示设定，综合分按示例权重加权取整，尚无临床评分标准，不能用于诊断。</footer>
+<details><summary>查看示例权重</summary><p id="weights"></p></details>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const dims=[
+['体态平衡性',85,20,'自然站立时，看身体是否前倾、左右倾斜，以及双肩是否等高。待开发。'],
+['躯干活动度',78,20,'看弯腰和左右侧弯时，上半身能倾斜多少。待开发。'],
+['左右对称性',72,15,'比较左右侧弯幅度。本例左侧 18°，右侧 21°，相差 3°。待开发。'],
+['躯干稳定性',88,15,'看放臂时身体前倾的变化，以及弯腰后能否回到原来姿势。已支持放臂测量，回正测量待开发。'],
+['运动协调性',90,15,'看起身、坐下分别用多久，以及前倾和髋部上升的先后。已有测量参数。'],
+['动态姿态控制',80,15,'看走路时身体平均前倾多少，以及前倾角的变化范围。已有测量参数。']
+];
+const actions=[
+['自然站立',false,'M20 13V28M9 24L12 14H28L31 24M13 41L20 28L27 41',20,7,[['身体前倾',4],['向右侧倾',1],['双肩倾斜（右高）',2]],'正面和侧面各自然站立 3 秒，可在后面两个动作开始前一起拍。'],
+['弯腰回正',false,'M29 15L15 25L12 41M15 25L21 41M27 17L30 30',33,10,[['向前弯腰幅度',58],['回正后多前倾',1]],'侧面拍摄。自然站好，慢慢弯腰，稍停后站直。'],
+['左右侧弯',false,'M12 14L20 27L12 41M20 27L28 41M7 27L7 16L19 10L29 19',9,8,[['向左侧弯',18],['向右侧弯',21],['左右相差',3]],'正面拍摄。双脚不动，先向左弯，回正后再向右弯。'],
+['坐到站',true,'M7 16V31H23M9 31V41M22 13L15 26H29L32 40M20 16L29 20',24,7,[['起身用时','1.10','秒'],['坐下用时','1.40','秒'],['前倾早于髋部上升','0.23','秒'],['起身最大前倾',32]],'侧面拍摄，双臂抱胸，站直停 2 秒再坐下。用时取髋部升降中间 80% 的行程，前倾角以直立为 0°。'],
+['举臂放下',true,'M20 17V29L14 41M20 29L26 41M10 28L20 17L31 4',19,10,[['手臂抬升角',165],['放臂开始时前倾',3],['放臂结束时前倾',5]],'侧面拍摄，手臂举高后缓慢放下，手腕始终入镜。本例放臂时身体多前倾 2°。'],
+['自然行走',true,'M23 13L18 26L6 39M18 26L29 32L33 41M7 23L15 15L23 14L29 22L36 20',25,7,[['平均前倾',6],['前倾角变化范围',4],['步频',108,'步/分']], '侧面固定拍摄，自然走至少 6 步。变化范围为走路时最大前倾角与最小前倾角之差。']
+];
+$('score').textContent=Math.round(dims.reduce((sum,d)=>sum+d[1]*d[2],0)/100);
+$('weights').textContent=dims.map(d=>d[0]+' '+d[2]+'%').join('　');
+const pos=(i,r)=>[210+r*Math.sin(i*Math.PI/3),166-r*Math.cos(i*Math.PI/3)];
+const polygon=arr=>arr.map((v,i)=>pos(i,v).join(',')).join(' ');
+function choose(k){
+ let svg='';
+ for(let j=5;j;j--)svg+='<polygon points="'+polygon(Array(6).fill(j*22))+'" stroke="#d9e7ea" fill="'+(j%2?'#f5fafb':'white')+'"/>';
+ dims.forEach((d,i)=>svg+='<path d="M210 166L'+pos(i,110)+'" stroke="#d6e4e7"/>');
+ svg+='<polygon points="'+polygon(dims.map(d=>d[1]*1.1))+'" fill="#23b3a539" stroke="#00877c" stroke-width="2.5"/>';
+ dims.forEach(([name,v],i)=>{
+ const [x,y]=pos(i,v*1.1),[a,b]=pos(i,i%3?175:137);
+ svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(k===i?7:4.5)+'" fill="#00877c" stroke="white" stroke-width="2"/><text x="'+a+'" y="'+(b-3)+'" text-anchor="middle" font-size="14" fill="'+(k===i?'#007d73':'#334f61')+'">'+name+'<tspan x="'+a+'" dy="19" font-weight="bold">'+v+'</tspan></text>';
+ $('buttons').children[i].setAttribute('aria-pressed',k===i);
+ });
+ $('radar').innerHTML=svg;
+ $('focus').innerHTML='<strong>'+dims[k][0]+'</strong>'+dims[k][3];
+}
+dims.forEach(([name,v],i)=>{
+ const btn=document.createElement('button');
+ btn.innerHTML='<span class="row">'+name+'<b>'+v+'</b></span><span class="track"><i style="width:'+v+'%"></i></span>';
+ btn.onclick=()=>choose(i);$('buttons').append(btn);
+});
+choose(2);
+const nav=document.querySelector('nav');
+function show(k){
+ [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+ const list=actions.filter(a=>!k||a[1]===(k===1));
+ $('info').textContent=list.length+' 个动作 · '+list.reduce((n,a)=>n+a[5].length,0)+' 项参数　'+['下方可筛选目前已支持的项目','展示现有算法中的核心参数','新增动作需完成开发和验证'][k];
+ $('cards').innerHTML=list.map(([name,ok,path,x,y,ms,tip])=>
+ '<article><div class="row"><div class="label"><svg viewBox="0 0 40 46"><circle cx="'+x+'" cy="'+y+'" r="4" fill="#007d73"/><path d="'+path+'" fill="none" stroke="#007d73" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><h3>'+name+'</h3></div><span class="pill '+(ok?'':'future')+'">'+(ok?'已支持':'待开发')+'</span></div>'+
+ ms.map(([label,v,u='°'])=>'<div class="metric">'+label+'<span><b>'+v+'</b><small>'+u+'</small></span></div>').join('')+
+ '<details><summary>怎么看、怎么拍</summary><p>'+tip+'</p></details></article>').join('');
+}
+['全部动作','已支持','待开发'].forEach((label,i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>show(i);nav.append(btn)});
+show(0);
+</script></html>

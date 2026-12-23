@@ -12,7 +12,6 @@ DETAILS = {
     ],
     "walk_side": [
         ("检测到的步点数", "统计双踝水平位置差曲线的波峰和波谷，估计步点数。"),
-        ("步频", "60 ÷ 相邻步点的平均间隔秒数。至少需要 3 个步点。"),
         ("步间隔变异系数", "步间隔标准差 ÷ 平均间隔 × 100%。至少需要 3 个步点。"),
         ("行走速度", "双髋中心水平净位移 ÷ 肩髋距离中位数 ÷ 行走时长，单位为躯干长/秒。"),
         ("近侧膝角均值", "对行走区间的近侧髋膝踝夹角取平均。"),
@@ -27,21 +26,6 @@ DETAILS = {
     ],
 }
 
-SCORE_REASONS = {
-    "骨盆前倾": "缺少骨盆倾角、医院对前倾控制能力的评价标准及参考范围。",
-    "骨盆后倾": "缺少骨盆后倾轨迹、动作分段标准和对应的评分规则。",
-    "腰肌力量": "起身速度无法单独反映腰肌力量。缺少专项肌力测量结果和医院评分标准。",
-    "大腿柔韧": "步行膝角无法单独确定柔韧性。缺少专项活动度测试和医院评分标准。",
-}
-
-INTERPRETATION = [
-    ("四维雷达图及分项解读", "四项得分尚未建立，缺少可比较的分值和分级标准。"),
-    ("整体表现与总结", "缺少经过验证的综合评价规则和专业复核，暂不推断病因或风险。"),
-    ("治疗与康复建议", "缺少病史、查体结果和医生评估。需由专业人员结合个体情况制定并审核。"),
-    ("居家运动处方", "缺少个体禁忌、训练目标、强度及频次依据，需由专业人员确认。"),
-]
-
-
 def indicator_guide():
     report = build_report({}, {}, include_optional=True)
     rows = []
@@ -51,13 +35,12 @@ def indicator_guide():
             kind = "unsupported" if item["state"] == "no_formula" else "formula"
             rows.append(dict(group=section["title"], slot=slot, label=item["label"],
                              kind=kind, text=item["hint"]))
-        for label, text in DETAILS[slot]:
+        for label, text in DETAILS.get(slot, []):
             rows.append(dict(group=section["title"], slot=slot, label=label, kind="detail", text=text))
-    scores = [(dim["label"] + "得分", SCORE_REASONS[dim["label"]]) for dim in report["dims"]]
+    scores = [(d["label"] + "（" + str(d["weight"]) + "%）", d["hint"]) for d in report["dims"]]
     scores.extend([
-        ("动作得分", "缺少经医院确认的分项权重、缺项处理规则和适用人群常模，不按已有项推算总分。"),
-        ("动作评语", "未取得医院分级阈值和评语规则，暂不生成优秀、良好等评价。"),
+        ("动作综合分", "仅六项齐全时加权求和。接近程度按 100 × (1 − 绝对偏差 ÷ 尺度) 计算，最低 0 分。所有尺度仅用于试算，不是健康标准。"),
+        ("本次观察", "直接描述实际测量值，不作健康分级。"),
     ])
-    for group, kind, entries in [("得分与评语", "score", scores), ("解读与建议", "advice", INTERPRETATION)]:
-        rows.extend(dict(group=group, label=label, kind=kind, text=text) for label, text in entries)
+    rows.extend(dict(group="得分与评语", label=label, kind="score", text=text) for label, text in scores)
     return rows

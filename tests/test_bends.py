@@ -1,0 +1,59 @@
+import json
+import os
+import sys
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+from bends import analyse
+from charts import chart_data
+
+
+def clip(front, mirror=False, one_side=False):
+    t = np.arange((9 if front else 6) * 30) / 30
+    degrees = (np.interp(t, [1, 2.3, 2.9, 4, 5, 6, 6.6, 8],
+                         [1, -17, -17, 1, 1, 1 if one_side else 22, 1 if one_side else 22, 1])
+               if front else np.interp(t, [1, 2.7, 3.3, 5], [4, 62, 62, 5]))
+    a = np.radians(degrees)
+    x = 400 + (-1 if front else 1) * 150 * np.sin(a)
+    y = 320 - 150 * np.cos(a)
+    lm = np.zeros((len(t), 33, 3))
+    lm[:, :, 2] = .95
+    for i, sign in enumerate([1, -1]):
+        lm[:, 11+i, 0] = x + sign * (55 if front else 5)
+        lm[:, 11+i, 1] = y
+        lm[:, 23+i, :2] = [400 + sign * (40 if front else 5), 320]
+    lm[:, 0, 0] = x + 30
+    if mirror:
+        lm[:, :, 0] = 800 - lm[:, :, 0]
+    return lm
+
+
+@pytest.mark.parametrize("front", [True, False])
+@pytest.mark.parametrize("mirror", [True, False])
+def test_short_angles(front, mirror):
+    result = analyse(clip(front, mirror), 30, 800, 600, front=front)
+    v = result["values"]
+    if front:
+        assert [v["left"], v["right"], v["difference"]] == [18, 21, 3]
+    else:
+        assert [v["forward"], v["flex"], v["return_error"]] == [4, 58, 1]
+    json.dumps(chart_data("bend_front" if front else "flex_side", result["S"]), allow_nan=False)
+    assert result["hud"](0)
+
+
+def test_partial_and_occluded():
+    lm = clip(True, one_side=True)
+    v = analyse(lm, 30, 800, 600, front=True)["values"]
+    assert v["left"] == 18 and v["right"] is None and v["difference"] is None
+    lm[66:80, 11] = np.nan
+    with pytest.raises(ValueError):
+        analyse(lm, 30, 800, 600, front=True)
+
+
+def test_no_return_and_wrong_view():
+    lm = clip(False)
+    lm[95:] = lm[95]
+    assert analyse(lm, 30, 800, 600, front=False)["values"]["return_error"] is None
+    with pytest.raises(ValueError):
+        analyse(lm, 30, 800, 600, front=True)

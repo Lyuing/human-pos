@@ -3,15 +3,19 @@ import json
 from charts import chart_data
 import os
 
+from functools import partial
+import bends
 import walk_side, walk_front, sit_stand, arm_down
 from common import extract, normalize, render
 
-ACTIONS = {"walk_side": walk_side, "walk_front": walk_front, "sit_stand": sit_stand, "arm_down": arm_down}
+ACTIONS = {"flex_side": partial(bends.analyse, front=False),
+           "bend_front": partial(bends.analyse, front=True),
+           "walk_side": walk_side.analyse, "walk_front": walk_front.analyse, "sit_stand": sit_stand.analyse, "arm_down": arm_down.analyse}
 
 
 def run_slot(slot, video_path, out_dir, progress):
     os.makedirs(out_dir, exist_ok=True)
-    mod = ACTIONS[slot]
+    analyse = ACTIONS[slot]
     norm = os.path.join(out_dir, "_norm.mp4")
     try:
         progress(0.02, "正在预处理视频")
@@ -19,7 +23,7 @@ def run_slot(slot, video_path, out_dir, progress):
         progress(0.08, "正在识别人体关键点")
         lms, fps, W, H = extract(norm, lambda p, m: progress(0.08 + 0.5 * p, m))
         progress(0.6, "正在计算指标")
-        A = mod.analyse(lms, fps, W, H)
+        A = analyse(lms, fps, W, H)
         with open(os.path.join(out_dir, "chart.json"), "w", encoding="utf-8") as f:
             json.dump(chart_data(slot, A["S"]), f, allow_nan=False, ensure_ascii=False)
         render(norm, lms, A["valid"], A["hud"], fps, os.path.join(out_dir, "skeleton.mp4"),

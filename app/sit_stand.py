@@ -87,13 +87,16 @@ def analyse(lms, fps, W, H):
     fall_med = float(np.median(ft)) if len(ft) else None
     flex = 90 + float(np.median(peaks))
     delay = float(np.median(delays)) if delays else None
-    values = dict(rise_time=num(rise_med), fall_time=num(fall_med), trunk_flex=num(flex), pelvis_delay=num(delay),
+    score_ok = spread <= .4 and valid.mean() >= .85 and any(b <= c for _, b in rises for c, _ in falls)
+    if not score_ok:
+        warnings.append("暂不试算协调性，请从侧面完整拍一次起身再坐下。")
+    values = dict(score_ok=bool(score_ok), rise_time=num(rise_med), fall_time=num(fall_med), trunk_flex=num(flex), pelvis_delay=num(delay),
                   reps=int(len(rises)), rise_cv=num(cv))
     M = [dict(group="坐到站", label="完整起立次数", value=len(rises), unit="次", hint="髋高从 10% 升到 90% 计一次"),
          dict(group="坐到站", label="起身时间", value=num(rise_med), unit="s", hint="髋高 10%→90%，多次取中位数"),
          dict(group="坐到站", label="坐下时间", value=num(fall_med), unit="s", hint="髋高 90%→10%，多次取中位数"),
          dict(group="坐到站", label="起身时间变异系数", value=num(cv, 1), unit="%", hint="至少 3 次，耗时标准差除以均值，再乘 100%"),
-         dict(group="坐到站", label="起身躯干方向角", value=num(flex, 1), unit="°", hint="90° + 起身中前倾峰值"),
+         dict(group="坐到站", label="起身最大前倾", value=num(flex - 90, 1), unit="°", hint="直立为 0°，取起身中前倾峰值"),
          dict(group="坐到站", label="前倾与髋部上升时差", value=num(delay), unit="s", hint="躯干开始前倾 → 髋开始上升；躯干先动为正")]
     meta = dict(fps=num(fps), frames=T, valid_frames=int(valid.sum()), size=[W, H], near_side=near,
                 rise_intervals_s=[[num(a / fps), num(b / fps)] for a, b in rises])

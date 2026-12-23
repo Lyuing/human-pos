@@ -29,6 +29,9 @@ def chart_data(slot, s):
             panel("双踝水平间距与步点", series("ank_sep", "间距"), unit="px",
                   steps=[int(i - start) for i in s["steps"] if start <= i < stop]),
         ]
+    elif slot in ("flex_side", "bend_front"):
+        title = "躯干侧倾（本人右侧为正）" if slot == "bend_front" else lean
+        panels = [panel(title, series("lean", "躯干倾角"), baseline=0)]
     elif slot == "walk_front":
         panels = [panel("膝外侧角（>180° 外凸，<180° 内扣）", series("angL", "左腿"),
                         series("angR", "右腿"), scatter=True, baseline=180)]

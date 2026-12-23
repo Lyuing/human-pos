@@ -88,3 +88,11 @@ def test_arm_down():
     lm[:, int(L.NOSE), :2] = (320, 160)
     A = arm_down.analyse(lm, FPS, W, H)
     assert A["values"]["arm_elev_max"] > 150
+
+
+def test_single_short_cycle():
+    a = sit_stand.analyse(make_sit_stand(1), FPS, W, H)
+    assert a["values"]["reps"] == 1
+    assert a["values"]["score_ok"]
+    assert a["values"]["pelvis_delay"] is not None
+    assert a["values"]["fall_time"] > 0

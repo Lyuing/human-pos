@@ -137,6 +137,19 @@ td.v{white-space:normal}
   #filters button{font-size:12px;padding:4px 6px}
 }
 @media(max-height:480px){#guide[open]{display:block;overflow:auto}.guide-scroll{overflow:visible}}
+#report{container-type:inline-size}
+.overview{display:grid;grid-template-columns:1fr 1.45fr 1fr;align-items:center;gap:12px}
+.total{background:linear-gradient(140deg,#153c50,#086861);color:white;padding:18px;border-radius:12px}
+.total b{font-size:50px;line-height:1.35}
+.total div{font-size:21px;margin:8px 0}
+.total p,.dimensions p{font-size:13px;margin:10px 0 0}
+.overview svg{display:block;width:100%}
+.dimensions details{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dimensions b,.duration{float:right;color:var(--teal-d)}
+.measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.measures article{min-width:0}
+@container(max-width:740px){.overview{grid-template-columns:1fr 1.5fr}.dimensions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}}
+@container(max-width:560px){.overview,.measures{display:block}.dimensions details{font-size:13px}}
 </style>
 </head>
 <body>
@@ -148,6 +161,7 @@ td.v{white-space:normal}
 <main>
   <section class="panel" aria-label="上传视频">
     <h2>上传视频</h2>
+    <div class="note">5 段共约 32–39 秒，可分次拍。自然站姿取自前两段开头，不用单独拍。按舒适节奏做，不必赶时间。</div>
     <div id="slots"></div>
     <button id="go" class="full" disabled>开始分析</button>
     <div id="msg" role="status"></div>
@@ -179,6 +193,7 @@ td.v{white-space:normal}
   <div id="analysis"></div>
 </dialog>
 <script src="/echarts/dist/echarts.min.js"></script>
+<script src="/summary.js"></script>
 <script src="/charts.js"></script>
 <script>
 const $ = s => document.querySelector(s);
@@ -191,7 +206,7 @@ let caseId = null, info = null, files = {}, local = {}, polling = false;
 function slotHTML(s){
   return `<div class="slot" id="slot-${s.slot}" data-slot="${s.slot}">
     <div class="sh"><b>${esc(s.title)}</b><button type="button" class="shoot" aria-expanded="false" aria-controls="tips-${s.slot}">怎么拍</button><span class="chip" id="chip-${s.slot}">未上传</span></div>
-    <div class="feeds">用于：${esc(s.feeds)}</div>
+    <div class="feeds">${s.seconds ? `<b class="duration">${esc(s.seconds)} 秒</b>` : ""}${esc(s.feeds)}</div>
     <ul hidden id="tips-${s.slot}" class="tips">${s.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
     <div class="pick"><label>选择视频<input type="file" accept="video/*,.mov,.mp4,.m4v,.avi,.mkv,.webm" data-slot="${s.slot}"></label><span class="fname" id="fn-${s.slot}">或拖入视频到此卡片</span><button id="view-${s.slot}" hidden>查看分析</button></div>
     <div class="bar" id="bar-${s.slot}"><i></i></div>
@@ -212,7 +227,7 @@ async function init(){
   renderGuide(info.guide);
   info.slots.forEach(s => SLOT_NAME[s.slot] = s.title);
   const cards = Object.fromEntries(info.slots.map(s => [s.slot, slotHTML(s)]));
-  $('#slots').innerHTML = cards.walk_side + cards.arm_down + cards.sit_stand +
+  $('#slots').innerHTML = cards.flex_side + cards.bend_front + cards.sit_stand + cards.arm_down + cards.walk_side +
     `<details class="extra"><summary>选填 · 正面 / 背面行走（补充左右膝外侧投影角）</summary>${cards.walk_front}</details>`;
   info.slots.forEach(({slot}) => $('#view-'+slot).onclick = () => showAnalysis(slot));
   $('#common').innerHTML = info.common_tips.map(t=>`<li>${esc(t)}</li>`).join('') +
@@ -422,20 +437,25 @@ function render(st){
   const box = $('#report');
   box.hidden = empty;
   if (empty) return;
-  let h = '';
+  let h = poseSummary(rp);
   if (rp.missing.length){
     h += `<div class="miss"><b>补传视频后可完善下列指标</b><ul>` +
       rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}
         <small>能补上：${esc(m.items.join('、'))}</small></div><button class="ghost" data-goto="${m.slot}">${m.status==='error'?'重新上传':'去上传'}</button></li>`).join('') + '</ul></div>';
   }
   h += '<div class="note">点指标旁的问号查看计算方法。角度来自二维画面，数值经过平滑处理，缺失帧可能含插值。</div>';
-  for (const sec of rp.sections) {
-    h += `<h3>${esc(sec.title)}${sec.key === 'walk_front' ? ' · 补充' : ''}</h3><table>${sec.items.map(itemRow).join('')}</table>`;
+  h += '<div class="measures">';
+  const order = Array.from(document.querySelectorAll("#slots .slot"), el=>el.dataset.slot);
+  for (const sec of rp.sections.slice().sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))) {
+    if (!details[sec.key]) continue;
+    const tips = details[sec.key].warnings.map(w=>`<div class="note">${esc(w)}</div>`).join('');
+    h += `<article><h3>${esc(sec.title)}</h3><table>${sec.items.map(itemRow).join('')}</table>${tips}
+          <button class="ghost" data-detail="${sec.key}">查看骨骼视频和曲线</button></article>`;
   }
-  h += `<h3>评分与评语</h3><div class="evaluation">${[...rp.dims.map(d=>d.label+'得分'),'动作得分','动作评语'].map(name=>`<span>${esc(name)}</span>`).join('')}</div>
-    <div class="note">结果和视频保留 24 小时。视频计算结果仅供参考，不能替代医生诊断。</div>`;
+  h += '</div><div class="note">视频结果仅供参考，不能替代医生诊断。</div>';
   hideTip();
   box.innerHTML = h;
+  box.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => showAnalysis(b.dataset.detail));
   box.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
     const el = $('#slot-' + b.dataset.goto);
     if (el.parentElement.matches('details')) el.parentElement.open = true;
@@ -447,15 +467,14 @@ function render(st){
 }
 const guide = $('#guide');
 const guideFilters = [
-  ['全部', ['formula','detail','unsupported','score','advice']],
+  ['全部', ['formula','detail','score']],
   ['已实现', ['formula','detail']],
-  ['暂不可测', ['unsupported']],
   ['得分与评语', ['score']],
-  ['解读与建议', ['advice']]
+
 ];
 const guideKinds = {
   formula: ['公式计算','ok'], detail: ['视频详情','ok'],
-  unsupported: ['暂不可测','wait'], score: ['留白',''], advice: ['未生成','']
+  score: ['实验试算','wait']
 };
 
 let guideItems = new Map();
@@ -498,13 +517,9 @@ function renderGuide(rows, selected = 0){
     if (group !== row.group) {
       group = row.group;
       html += `<tr class="group"><th colspan="3">${esc(group)}${row.slot === 'walk_front' ? ' · 选填' : ''}</th></tr>`;
-      if (row.kind === 'advice') {
-        html += '<tr class="group"><td colspan="3" class="guide-advice">需要接入 AI 大模型吗？不必。可采用医生审核的模板，也可由模型辅助整理文字。模型无法补测缺失数据、确定评分标准或代替医生评估。当前未接入大模型。</td></tr>';
-      }
     }
     const [status, color] = guideKinds[row.kind];
-    const source = row.kind === 'unsupported' ? '<small>补视频无法解决</small>' :
-      row.slot ? `<small data-source="${index}"></small>` : '';
+    const source = row.slot ? `<small data-source="${index}"></small>` : '';
     html += `<tr><td>${esc(row.label)}</td><td><span class="chip ${color}">${status}</span>
       ${source}</td><td>${esc(row.text)}</td></tr>`;
   }
@@ -519,7 +534,6 @@ function openGuide(){
 }
 $('#open-guide').onclick = openGuide;
 $('#close-guide').onclick = () => guide.close();
-openGuide();
 init().catch(() => {
   $('#guide-status').textContent = '指标说明加载失败，请刷新页面重试。';
   say('页面数据加载失败，请刷新后重试。', true);
