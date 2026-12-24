@@ -187,6 +187,7 @@ td.v{white-space:normal}
 <script src="/echarts/dist/echarts.min.js"></script>
 <script src="/echarts-gl/dist/echarts-gl.min.js"></script>
 <script src="/depth.js"></script>
+<script src="/spine.js"></script>
 <script src="/summary.js"></script>
 <script src="/charts.js"></script>
 <script>
@@ -457,6 +458,7 @@ function render(st){
     rules.hidden = !rules.hidden;
     e.currentTarget.setAttribute('aria-expanded', String(!rules.hidden));
   };
+  mountSpine(box.querySelector(".spine"), rp.sections);
   drawReport(box,rp.dims);
   box.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => showAnalysis(b.dataset.detail));
   box.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {

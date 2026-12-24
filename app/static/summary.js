@@ -17,5 +17,6 @@ function poseSummary({dims,score,observations,sections}) {
     ${dims.map(d=>`<p><strong>${esc(d.label)} · ${d.weight}%</strong>　${esc(d.hint)}</p>`).join('')}
     <p>${esc(observations.join('')||'六个维度齐全后显示综合分。')}</p>
   </div>
+  <section class="spine" aria-label="脊柱与动作指标"></section>
   ${comparisons(sections)}`;
 }
