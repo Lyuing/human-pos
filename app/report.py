@@ -30,7 +30,7 @@ def build_report(results, slot_state, *, include_optional=False):
                 state = "pending"
             else:
                 state = "need_video"
-        return dict(slot=slot, label=label, unit=unit, value=value, state=state, hint=hint, note=note)
+        return dict(slot=slot, key=key, label=label, unit=unit, value=value, state=state, hint=hint, note=note)
 
     def section(slot, items):
         return dict(key=slot, title=SLOTS[slot]["title"], items=items)

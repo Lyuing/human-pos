@@ -138,23 +138,14 @@ td.v{white-space:normal}
 }
 @media(max-height:480px){#guide[open]{display:block;overflow:auto}.guide-scroll{overflow:visible}}
 #report{container-type:inline-size}
-.overview{display:grid;grid-template-columns:1fr 1.45fr 1fr;align-items:center;gap:12px}
-.total{background:linear-gradient(140deg,#153c50,#086861);color:white;padding:18px;border-radius:12px}
-.total b{font-size:50px;line-height:1.35}
-.total div{font-size:21px;margin:8px 0}
-.total p,.dimensions p{font-size:13px;margin:10px 0 0}
-.overview svg{display:block;width:100%}
-.dimensions details{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
-.dimensions b,.duration{float:right;color:var(--teal-d)}
-.measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.duration{float:right;color:var(--teal-d)}
 .measures article{min-width:0}
-@container(max-width:740px){.overview{grid-template-columns:1fr 1.5fr}.dimensions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}}
-@container(max-width:560px){.overview,.measures{display:block}.dimensions details{font-size:13px}}
 </style>
+<link rel="stylesheet" href="/report.css">
 </head>
 <body>
 <header>
-  <div class="headline"><h1>脊柱平衡视频评估</h1>
+  <div class="headline"><h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 21h7l4-11 6 20 4-9h7" stroke="white" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>脊柱平衡视频评估</h1>
     <button class="ghost" id="open-guide" aria-haspopup="dialog" aria-controls="guide">指标实现说明</button>
   </div>
 </header>
@@ -170,7 +161,8 @@ td.v{white-space:normal}
 
   <section class="panel" aria-label="评估报告" aria-live="polite">
     <h2>评估报告</h2>
-    <div id="empty">选好视频后点“开始分析”。可以只传一部分，缺的项会标出来，之后随时补传、再点一次分析，已经分析完的不会重跑。</div>
+    <div id="empty"><svg viewBox="0 0 160 150" aria-hidden="true"><g stroke="var(--teal)" fill="var(--teal)" fill-opacity=".08"><path d="M80 5 145 42V117L80 150 15 117V42Z" opacity=".45"/><path d="M80 24 128 52V106L80 132 32 106V52Z" opacity=".7"/><path d="M80 45 110 62V96L80 113 50 96V62Z"/></g></svg>
+      <h2>等待视频分析</h2>选择视频后点击“开始分析”，这里将显示六维评估和动作数据。<br>支持分次上传，已完成的动作无需重复分析。</div>
     <div id="report" hidden></div>
   </section>
 </main>
@@ -193,6 +185,8 @@ td.v{white-space:normal}
   <div id="analysis"></div>
 </dialog>
 <script src="/echarts/dist/echarts.min.js"></script>
+<script src="/echarts-gl/dist/echarts-gl.min.js"></script>
+<script src="/depth.js"></script>
 <script src="/summary.js"></script>
 <script src="/charts.js"></script>
 <script>
@@ -214,6 +208,8 @@ function slotHTML(s){
   </div>`;
 }
 function setChip(slot, key, extra){
+  const name = document.getElementById('fn-' + slot);
+  if (!name.title) name.textContent = key === 'done' ? '可替换视频' : '或拖入视频到此卡片';
   $('#view-'+slot).hidden = key !== 'done';
   const [t, cls] = STATUS[key], el = $('#chip-'+slot);
   el.textContent = t + (extra || ''); el.className = 'chip ' + cls;
@@ -435,6 +431,7 @@ function render(st){
   const empty = !Object.keys(details).length && !rp.missing.some(m => m.status === 'error');
   $('#empty').hidden = !empty;
   const box = $('#report');
+  clearReportCharts();
   box.hidden = empty;
   if (empty) return;
   let h = poseSummary(rp);
@@ -443,7 +440,7 @@ function render(st){
       rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}
         <small>能补上：${esc(m.items.join('、'))}</small></div><button class="ghost" data-goto="${m.slot}">${m.status==='error'?'重新上传':'去上传'}</button></li>`).join('') + '</ul></div>';
   }
-  h += '<div class="note">点指标旁的问号查看计算方法。角度来自二维画面，数值经过平滑处理，缺失帧可能含插值。</div>';
+  h += '<div class="note"><h2>动作明细</h2>点指标旁的问号查看计算方法。角度来自二维画面，数值经过平滑处理，缺失帧可能含插值。</div>';
   h += '<div class="measures">';
   const order = Array.from(document.querySelectorAll("#slots .slot"), el=>el.dataset.slot);
   for (const sec of rp.sections.slice().sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key))) {
@@ -455,6 +452,12 @@ function render(st){
   h += '</div><div class="note">视频结果仅供参考，不能替代医生诊断。</div>';
   hideTip();
   box.innerHTML = h;
+  $('#toggle-rules').onclick = e => {
+    const rules = $('#rules');
+    rules.hidden = !rules.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!rules.hidden));
+  };
+  drawReport(box,rp.dims);
   box.querySelectorAll('[data-detail]').forEach(b => b.onclick = () => showAnalysis(b.dataset.detail));
   box.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
     const el = $('#slot-' + b.dataset.goto);

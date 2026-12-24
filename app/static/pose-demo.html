@@ -21,7 +21,7 @@ section{overflow:hidden;display:grid;grid-template-columns:27% 41% 32%;align-ite
 <header><div><h1>脊柱功能评估报告</h1><p>示例报告　·　所有数值均为模拟数据</p></div><button onclick="window.print()">打印报告</button></header>
 <section>
 <div class="summary"><div><h2>综合得分示例</h2><b id="score"></b> / 100</div><hr><div><h3>本次观察</h3><p>起身时，身体先前倾，约 0.23 秒后髋部明显上升。向右侧弯比向左多 3°，弯腰回正后比开始时多前倾 1°。</p></div></div>
-<svg id="radar" viewBox="0 0 420 332" role="img" aria-label="六项模拟得分雷达图"></svg>
+<div id="radar" style="height:320px" role="img" aria-label="六项模拟得分雷达图"></div>
 <div class="dims"><p>选择维度，查看相关动作</p><div id="buttons" style="display:contents"></div></div>
 <div id="focus" aria-live="polite"></div>
 </section>
@@ -30,6 +30,9 @@ section{overflow:hidden;display:grid;grid-template-columns:27% 41% 32%;align-ite
 <footer>“已支持”表示当前程序可从合格视频估算相应参数。此页未读取个人视频。六项分数为演示设定，综合分按示例权重加权取整，尚无临床评分标准，不能用于诊断。</footer>
 <details><summary>查看示例权重</summary><p id="weights"></p></details>
 </main>
+<script src="echarts/dist/echarts.min.js"></script>
+<script src="echarts-gl/dist/echarts-gl.min.js"></script>
+<script src="depth.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const dims=[
@@ -50,19 +53,10 @@ const actions=[
 ];
 $('score').textContent=Math.round(dims.reduce((sum,d)=>sum+d[1]*d[2],0)/100);
 $('weights').textContent=dims.map(d=>d[0]+' '+d[2]+'%').join('　');
-const pos=(i,r)=>[210+r*Math.sin(i*Math.PI/3),166-r*Math.cos(i*Math.PI/3)];
-const polygon=arr=>arr.map((v,i)=>pos(i,v).join(',')).join(' ');
 function choose(k){
- let svg='';
- for(let j=5;j;j--)svg+='<polygon points="'+polygon(Array(6).fill(j*22))+'" stroke="#d9e7ea" fill="'+(j%2?'#f5fafb':'white')+'"/>';
- dims.forEach((d,i)=>svg+='<path d="M210 166L'+pos(i,110)+'" stroke="#d6e4e7"/>');
- svg+='<polygon points="'+polygon(dims.map(d=>d[1]*1.1))+'" fill="#23b3a539" stroke="#00877c" stroke-width="2.5"/>';
- dims.forEach(([name,v],i)=>{
- const [x,y]=pos(i,v*1.1),[a,b]=pos(i,i%3?175:137);
- svg+='<circle cx="'+x+'" cy="'+y+'" r="'+(k===i?7:4.5)+'" fill="#00877c" stroke="white" stroke-width="2"/><text x="'+a+'" y="'+(b-3)+'" text-anchor="middle" font-size="14" fill="'+(k===i?'#007d73':'#334f61')+'">'+name+'<tspan x="'+a+'" dy="19" font-weight="bold">'+v+'</tspan></text>';
- $('buttons').children[i].setAttribute('aria-pressed',k===i);
- });
- $('radar').innerHTML=svg;
+ [...$('buttons').children].forEach((btn,i)=>btn.setAttribute('aria-pressed',k===i));
+ clearReportCharts();
+ renderRadar($('radar'),dims.map(([label,value])=>({label,value})),k);
  $('focus').innerHTML='<strong>'+dims[k][0]+'</strong>'+dims[k][3];
 }
 dims.forEach(([name,v],i)=>{
