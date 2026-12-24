@@ -9,7 +9,8 @@ services:
       WORKERS: "1"              # 同时分析的视频数，4核8G 建议 1
       MAX_UPLOAD_MB: "200"        # 手机 4K 视频体积大，30 秒可能到 150MB+
       MAX_VIDEO_SECONDS: "30"
-      RETENTION_HOURS: "24"
+      RETENTION_MONTHS: "3"   # 骨骼视频、曲线和指标
+      RETENTION_HOURS: "24"   # 未分析的原始视频和空任务
       MAX_SIDE: "960"           # 分析时长边缩放到 960px
     cpus: "${GAIT_CPUS:-1.5}"   # 默认给 2 核主机上的其他服务留 0.5 核
     mem_limit: 4g

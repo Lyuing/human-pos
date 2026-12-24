@@ -1,3 +1,5 @@
+import calendar
+from datetime import datetime, timezone
 import glob
 import json
 import os
@@ -23,7 +25,10 @@ DATA_DIR = os.getenv("DATA_DIR", "/data")
 CASES_DIR = os.path.join(DATA_DIR, "cases")
 MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 MAX_SECONDS = float(os.getenv("MAX_VIDEO_SECONDS", "30"))
-TTL_HOURS = float(os.getenv("RETENTION_HOURS", "24"))
+RESULT_MONTHS = int(os.getenv("RETENTION_MONTHS", "3"))
+if RESULT_MONTHS < 1:
+    raise ValueError("RETENTION_MONTHS 必须为正整数")
+UPLOAD_HOURS = float(os.getenv("RETENTION_HOURS", "24"))
 WORKERS = int(os.getenv("WORKERS", "1"))
 ALLOWED = {".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm"}
 
@@ -41,8 +46,8 @@ def find_raw(cid, slot):
     return g[0] if g else None
 
 
-def save_case(cid):
-    c = cases[cid]
+def save_case(cid, state=None):
+    c = cases[cid] if state is None else state
     tmp = os.path.join(cdir(cid), "case.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(c, f, ensure_ascii=False)
@@ -76,16 +81,56 @@ def set_slot(cid, slot, **kw):
         save_case(cid)
 
 
+def result_expiry(timestamp):
+    completed = datetime.fromtimestamp(timestamp, timezone.utc)
+    year, month = divmod(completed.month - 1 + RESULT_MONTHS, 12)
+    year += completed.year
+    month += 1
+    day = min(completed.day, calendar.monthrange(year, month)[1])
+    return completed.replace(year=year, month=month, day=day).timestamp()
+
+
 def purge():
-    cutoff = time.time() - TTL_HOURS * 3600
+    now = time.time()
+    cutoff = now - UPLOAD_HOURS * 3600
     for d in glob.glob(os.path.join(CASES_DIR, "*")):
+        cid = os.path.basename(d)
         try:
-            if os.path.getmtime(d) < cutoff:
-                shutil.rmtree(d, ignore_errors=True)
-                with lock:
-                    cases.pop(os.path.basename(d), None)
-        except OSError:
-            pass
+            with lock:
+                cached = cases.get(cid)
+                if cached and any(st["status"] in ("queued", "running")
+                                  for st in cached["slots"].values()):
+                    continue
+                # Each action expires independently. A later upload must not
+                # extend older results or keep unprocessed videos for months.
+                keep = os.path.getmtime(d) > cutoff
+                expired = set()
+                for path in glob.glob(os.path.join(d, "slots", "*", "result.json")):
+                    if now < result_expiry(os.path.getmtime(path)):
+                        keep = True
+                    else:
+                        folder = os.path.dirname(path)
+                        shutil.rmtree(folder)
+                        expired.add(os.path.basename(folder))
+                for path in glob.glob(os.path.join(d, "raw", "*")):
+                    if os.path.getmtime(path) > cutoff:
+                        keep = True
+                    else:
+                        os.remove(path)
+                        expired.add(os.path.splitext(os.path.basename(path))[0])
+                if not keep:
+                    shutil.rmtree(d)
+                    cases.pop(cid, None)
+                elif expired:
+                    state = cached
+                    if state is None:
+                        with open(os.path.join(d, "case.json"), encoding="utf-8") as f:
+                            state = json.load(f)
+                    for slot in expired:
+                        state["slots"][slot] = dict(status="empty", progress=0, message="")
+                    save_case(cid, state)
+        except (OSError, json.JSONDecodeError):
+            traceback.print_exc()
 
 
 def _purge_loop():
