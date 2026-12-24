@@ -101,7 +101,7 @@ function drawReport(box,dims){
       splitNumber:10,splitLine:{length:8,distance:6,lineStyle:{color:'#83afc9',width:1.5}},
       axisTick:{distance:6,length:4,lineStyle:{color:'#7192a7'}},
       axisLabel:{show:false},pointer:{show:false},detail:{show:false},
-      data:[{value:Number(gauge.dataset.score)}]}]});
+      data:gauge.dataset.score === '' ? [] : [{value:Number(gauge.dataset.score)}]}]});
     renderRadar(box.querySelector('.radar-chart'),dims);
   }
   box.querySelectorAll('.bars').forEach(el=>{

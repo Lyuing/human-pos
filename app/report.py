@@ -7,6 +7,31 @@ HIP_HEIGHT = "按髋部高度的第 5 和第 95 百分位定义 0% 和 100%。"
 KNEE = "在正面或背面画面中计算髋、膝、踝投影角。伸直为 180°，向外偏加、向内偏减，取有效帧中位数。"
 
 
+def reading(key, value, values):
+    if key in {"forward", "trunk_lean_start", "trunk_lean_end", "trunk_flex", "trunk_mean_angle"}:
+        return ("身体向前倾。" if value > 0 else "身体向后倾。") if value else "身体与画面竖直方向一致。"
+    if key == "lateral":
+        return ("身体向右倾。" if value > 0 else "身体向左倾。") if value else "身体没有明显侧倾。"
+    if key == "level":
+        return ("右肩较高。" if value > 0 else "左肩较高。") if value else "双肩在画面中等高。"
+    if key == "pelvis_delay":
+        return ("先前倾，再起身。" if value > 0 else "髋部先上升，身体随后前倾。") if value else "前倾和起身几乎同时开始。"
+    if key == "difference" and all(k in values for k in ("left", "right")):
+        delta = values["right"] - values["left"]
+        return ("右侧弯得更多。" if delta > 0 else "左侧弯得更多。") if delta else "两侧幅度相同。"
+    return {
+        "arm_elev_max": "手臂自然下垂约为 0°，平举约为 90°，向上举直约为 180°。",
+        "rise_time": "从离开坐姿到接近站直所用的时间。",
+        "fall_time": "从开始下坐到接近坐稳所用的时间。",
+        "trunk_range": "数值越大，这次走路时身体前后摆动的幅度越大。",
+        "cadence": "按这段路的步速估算每分钟走多少步。",
+        "flex": "从起始站姿向前弯了多少，包含髋部动作。",
+        "return_error": "越接近 0°，结束时越接近开始的站姿。",
+        "left": "从站立位置向本人左侧弯的幅度。",
+        "right": "从站立位置向本人右侧弯的幅度。",
+    }.get(key, "")
+
+
 def build_report(results, slot_state, *, include_optional=False):
     enabled = scoring_enabled()
     measured = {}
@@ -23,6 +48,7 @@ def build_report(results, slot_state, *, include_optional=False):
                     value = round(value - 90, 2)
                 name = "walk_lean" if key == "trunk_mean_angle" else key
                 measured[name] = value
+                note = reading(key, value, measured)
                 if enabled and eligible(slot, results[slot]):
                     approved[name] = value
             if value is None:
@@ -92,8 +118,26 @@ def build_report(results, slot_state, *, include_optional=False):
                     and results[k].get("quality_version") != QUALITY_VERSION]
         if outdated:
             observations.append("、".join(outdated) + "为历史结果，仅展示测量值，试算需重新上传。")
+        needed = {key for dim in dims for key in dim["missing"]}
+        for group in sections:
+            slot = group["key"]
+            if slot == "walk_front" or group["title"] in outdated:
+                continue
+            if slot not in results:
+                state = slot_state.get(slot, {}).get("status")
+                action = {"queued": "排队中", "running": "分析中", "uploaded": "请开始分析",
+                          "error": "分析失败，请重新上传"}.get(state, "请补传视频")
+            elif not eligible(slot, results[slot]):
+                action = "请补拍。" + SLOTS[slot]["tips"][-1]
+            else:
+                gaps = [i["label"] for i in group["items"] if i["key"] in needed]
+                if not gaps:
+                    continue
+                action = "未测得" + "、".join(gaps) + "，请检查视频后补拍"
+            score["feedback"].append((group["title"], action))
     if all(k in measured for k in ("difference", "left", "right")):
-        observations.append(f"左弯 {measured['left']}°，右弯 {measured['right']}°，相差 {measured['difference']}°。")
+        observations.append(f"左弯 {measured['left']}°，右弯 {measured['right']}°，相差 {measured['difference']}°。"
+                            + reading("difference", measured["difference"], measured))
     if "return_error" in measured:
         observations.append(f"弯腰后回到站姿，与开始相差 {measured['return_error']}°。")
     if "pelvis_delay" in measured:

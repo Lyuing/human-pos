@@ -56,7 +56,7 @@ tests/test_synth.py 合成关键点测试：cd app && python -m pytest ../tests 
 
 ## 报告与试算
 
-默认报告只显示测量和观察。仅在研究环境中需要六维模板试算时，设置环境变量 `EXPERIMENTAL_SCORING=1` 后重启服务。Compose 可运行 `EXPERIMENTAL_SCORING=1 docker compose up -d --build`。取消该变量并重新创建容器即可关闭。旧结果仍可查看，参与试算需重新上传。
+默认显示动作表现参考分、六维评价、指标解读和建议。等级按示例模板匹配度划分，90–100 分优秀，75–89 分良好，低于 75 分需关注。分界未经临床验证。设置 `EXPERIMENTAL_SCORING=0` 并重启服务可关闭评分，Compose 可运行 `EXPERIMENTAL_SCORING=0 docker compose up -d --build`。旧结果仍可查看，参与试算需重新上传。
 
 主报告为二维投影估计。坐站与行走旧存储字段以 90° 表示直立，报告中已换算为 0°。低幅度弯腰或侧弯（小于 4°）、遮挡、缺少回程等情况可能无法测得，按提示补拍。历史行走结果若缺少前倾变化范围，请重传该片段。
 

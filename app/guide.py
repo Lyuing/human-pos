@@ -41,8 +41,8 @@ def indicator_guide():
         return rows
     scores = [(d["label"] + "（" + str(d["weight"]) + "%）", d["hint"]) for d in report["dims"]]
     scores.extend([
-        ("动作综合分", "仅六项齐全时加权求和。接近程度按 100 × (1 − 绝对偏差 ÷ 尺度) 计算，最低 0 分。所有尺度仅用于试算，不是健康标准。"),
-        ("本次观察", "直接描述实际测量值，不作健康分级。"),
+        ("动作表现参考分", report["score"]["bands"] + "仅六项齐全时加权求和。接近程度按 100 × (1 − 绝对偏差 ÷ 尺度) 计算，最低 0 分。所有尺度仅用于试算，不是健康标准。"),
+        ("本次观察", "表现较好列出得分至少 75 的前两项，需关注列出低于 75 的项目。缺项不参与评价。"),
     ])
     rows.extend(dict(group="得分与评语", label=label, kind="score", text=text) for label, text in scores)
     return rows

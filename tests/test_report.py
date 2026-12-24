@@ -88,9 +88,33 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(report["sections"][1]["items"][2]["value"], 32)
         self.assertEqual(report["sections"][2]["items"][0]["value"], 6)
         self.assertEqual(report["dims"][2]["value"], 86)
+        self.assertTrue(all(i["note"] for g in report["sections"] for i in g["items"]))
+        self.assertTrue(report["score"]["grade"])
+        self.assertIn("日常建议", dict(report["score"]["feedback"]))
         self.assertEqual(report["score"]["value"], round(sum(
             d["value"] * d["weight"] for d in report["dims"]) / 100))
         results["arm_down"]["values"]["complete"] = False
         self.assertIsNone(build_report(results, {})["score"]["value"])
         del results["bend_front"]
         self.assertIsNone(build_report(results, {})["dims"][2]["value"])
+
+    def test_default_partial_feedback(self):
+        os.environ.pop("EXPERIMENTAL_SCORING", None)
+        result = dict(quality_version=QUALITY_VERSION,
+                      values=dict(score_ok=True, left=15, right=23, difference=8))
+        report = build_report({"bend_front": result}, {})
+        score = report["score"]
+        self.assertTrue(score["enabled"])
+        self.assertIsNone(score["grade"])
+        self.assertEqual(report["dims"][2]["grade"], "需关注")
+        self.assertIn("左右对称性", dict(score["feedback"])["值得关注"])
+        self.assertIn("右侧弯得更多", report["observations"][0])
+        result["values"]["score_ok"] = False
+        blocked = build_report({"bend_front": result}, {})
+        self.assertNotIn("值得关注", dict(blocked["score"]["feedback"]))
+        self.assertIn("补拍", str(blocked["score"]["feedback"]))
+
+    def test_grade_boundaries(self):
+        from scoring import grade
+        self.assertEqual([grade(x) for x in (None, 0, 74, 75, 89, 90, 100)],
+                         [None, "需关注", "需关注", "良好", "良好", "优秀", "优秀"])
