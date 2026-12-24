@@ -335,6 +335,13 @@ async function poll(){
       setChip(s, v.status in STATUS ? v.status : 'empty', pct);
       setBar(s, v.status === 'running' ? v.progress : null);
       const sm = $('#sm-'+s); sm.textContent = v.message || ''; sm.className = 'smsg' + (v.status === 'error' ? ' err' : '');
+      const issue = v.status === 'done' && st.report.score.issues?.[s];
+      if (issue) {
+        const chip = $('#chip-'+s);
+        chip.textContent = issue.status;
+        chip.className = 'chip wait';
+        sm.textContent = issue.message;
+      }
       if (v.status === 'queued' || v.status === 'running') busy = true;
     }
     if (local.walk_front && local.walk_front !== 'empty') $('.extra').open = true;
@@ -435,7 +442,12 @@ function render(st){
   clearReportCharts();
   box.hidden = empty;
   if (empty) return;
-  let h = poseSummary(rp);
+  const issues = Object.entries(rp.score.issues || {});
+  let h = issues.length ? `<div class="miss" role="status"><b>暂无法计算总分，请处理以下视频</b><ul>
+    ${issues.map(([slot,i])=>`<li><div><strong>${esc(i.title)}</strong>　${esc(i.message)}
+      <small>影响评分的维度为${esc(i.dimensions.join('、'))}</small></div>
+      <button class="ghost" data-goto="${esc(slot)}">查看拍摄要求</button></li>`).join('')}</ul></div>` : '';
+  h += poseSummary(rp);
   if (rp.missing.length){
     h += `<div class="miss"><b>补传视频后可完善下列指标</b><ul>` +
       rp.missing.map(m => `<li><div>${esc(m.title)}${m.optional ? '（可选）' : ''}${m.status==='error' ? '，上次分析失败：'+esc(m.message) : ''}

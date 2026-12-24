@@ -10,7 +10,7 @@ function poseSummary({dims,score,observations,sections}) {
     <div class="total">
       <div class="gauge" data-score="${score.value??''}" aria-hidden="true"></div>
       <div class="score"><strong>${esc(score.label)}</strong>
-        <b>${score.value??'—'}</b><span>${score.grade ? esc(score.grade)+' · 满分 100':'待补齐数据'}</span></div>
+        <b>${score.value??'—'}</b><span>${score.grade ? esc(score.grade)+' · 满分 100':(Object.keys(score.issues || {}).length ? '请查看上方提示' : '待补齐数据')}</span></div>
       <span class="coverage">已测 ${done} / 6 个维度</span>
     </div>
     <div class="radar-wrap"><div class="radar-chart" role="img" aria-label="六维动作试算雷达图"></div>

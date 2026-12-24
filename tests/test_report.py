@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
 from scoring import QUALITY_VERSION
-from report import build_report, detail_metrics
+from report import build_report, detail_metrics, restore_bend_score
 from guide import indicator_guide
 
 
@@ -67,6 +67,10 @@ class ReportTest(unittest.TestCase):
             with patch.dict(result["values"], score_ok=False):
                 blocked = build_report(results, {})
                 self.assertIsNone(blocked["score"]["value"])
+                self.assertEqual(list(blocked["score"]["issues"]), [slot])
+                issue = blocked["score"]["issues"][slot]
+                self.assertEqual(issue["status"], "需补拍")
+                self.assertEqual(issue["dimensions"], [d["label"] for d in blocked["dims"] if d["value"] is None])
                 if slot == "bend_front":
                     self.assertTrue(all(d["value"] is None for d in blocked["dims"][:3]))
             for field in ("quality_version", "score_ok", "complete"):
@@ -97,6 +101,16 @@ class ReportTest(unittest.TestCase):
         self.assertIsNone(build_report(results, {})["score"]["value"])
         del results["bend_front"]
         self.assertIsNone(build_report(results, {})["dims"][2]["value"])
+
+    def test_saved_bend(self):
+        old = dict(quality_version="short-2", values=dict(left=7.2, right=9.1, difference=None,
+                   score_ok=False), metrics=[dict(label="左右相差", value=None)])
+        updated = restore_bend_score(old)
+        self.assertTrue(updated["values"]["score_ok"])
+        self.assertEqual(updated["metrics"][0]["value"], 1.9)
+        self.assertFalse(old["values"]["score_ok"])
+        old["values"]["left"] = None
+        self.assertIs(restore_bend_score(old), old)
 
     def test_default_partial_feedback(self):
         os.environ.pop("EXPERIMENTAL_SCORING", None)

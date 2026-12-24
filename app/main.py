@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from common import probe_duration
 from pipeline import run_slot
-from report import build_report, detail_metrics
+from report import build_report, detail_metrics, restore_bend_score
 from guide import indicator_guide
 from slots import COMMON_TIPS, SLOTS
 
@@ -241,6 +241,8 @@ def case_state(cid: str):
         p = os.path.join(sdir(cid, s), "result.json")
         if st["status"] == "done" and os.path.exists(p):
             r = json.load(open(p, encoding="utf-8"))
+            if s == "bend_front":
+                r = restore_bend_score(r)
             results[s] = r
             detail[s] = dict(interactive=r.get("interactive", False), metrics=detail_metrics(r["metrics"]),
                              warnings=r["warnings"], meta=r["meta"])

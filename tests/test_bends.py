@@ -46,6 +46,7 @@ def test_short_angles(front, mirror):
 def test_partial_and_occluded():
     lm = clip(True, one_side=True)
     v = analyse(lm, 30, 800, 600, front=True)["values"]
+    assert not v["score_ok"]
     assert v["left"] == 18 and v["right"] is None and v["difference"] is None
     lm[66:80, 11] = np.nan
     with pytest.raises(ValueError):
@@ -61,7 +62,7 @@ def test_no_return_and_wrong_view():
 
 
 @pytest.mark.parametrize("skip_middle,skip_end", [(True, False), (False, True), (True, True)])
-def test_both_returns_required(skip_middle, skip_end):
+def test_returns_advisory(skip_middle, skip_end):
     lm = clip(True)
     if skip_middle:
         lm[90:180] = np.linspace(lm[89], lm[180], 90)
@@ -70,8 +71,11 @@ def test_both_returns_required(skip_middle, skip_end):
     result = analyse(lm, 30, 800, 600, front=True)
     values = result["values"]
     assert values["left"] and values["right"]
-    assert values["difference"] is None
-    assert values["score_ok"] is False and result["warnings"]
+    assert values["difference"] == 3
+    assert values["score_ok"] is True and result["warnings"]
+    message = "".join(result["warnings"])
+    assert ("两次侧弯之间" in message) == skip_middle
+    assert ("片尾" in message) == skip_end
 
 
 def test_large_flex_does_not_relax_return_limit():
@@ -81,3 +85,13 @@ def test_large_flex_does_not_relax_return_limit():
     assert result["values"]["flex"] == 58
     assert result["values"]["return_error"] is None
     assert result["values"]["score_ok"] is False
+
+
+def test_right_first_continuous():
+    lm = clip(True)
+    lm[90:180] = np.linspace(lm[89], lm[180], 90)
+    lm[:, [11, 12], 0] = 800 - lm[:, [12, 11], 0]
+    lm[180:] = lm[180]
+    values = analyse(lm, 30, 800, 600, front=True)["values"]
+    assert values["score_ok"]
+    assert (values["left"], values["right"], values["difference"]) == (21, 18, 3)

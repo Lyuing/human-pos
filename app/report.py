@@ -7,6 +7,21 @@ HIP_HEIGHT = "按髋部高度的第 5 和第 95 百分位定义 0% 和 100%。"
 KNEE = "在正面或背面画面中计算髋、膝、踝投影角。伸直为 180°，向外偏加、向内偏减，取有效帧中位数。"
 
 
+def restore_bend_score(result):
+    """仅在读取旧版 short-2 侧弯结果时重算，不改写原文件。"""
+    v = result["values"]
+    left, right = v.get("left"), v.get("right")
+    if (result.get("quality_version") != "short-2" or v.get("score_ok") is not False
+            or v.get("difference") is not None
+            or not all(isinstance(x, (int, float)) and 4 <= x <= 180 for x in (left, right))):
+        return result
+    # short-2 仅在单侧幅度通过检测后才保存该侧数值。
+    diff = round(abs(left - right), 1)
+    metrics = [dict(m, value=diff) if m["label"] == "左右相差" else m for m in result["metrics"]]
+    return dict(result, values=dict(v, difference=diff, score_ok=True), metrics=metrics,
+                warnings=["已使用保存的左右侧弯幅度重新计算，动作顺序和停顿不影响计分。"])
+
+
 def reading(key, value, values):
     if key in {"forward", "trunk_lean_start", "trunk_lean_end", "trunk_flex", "trunk_mean_angle"}:
         return ("身体向前倾。" if value > 0 else "身体向后倾。") if value else "身体与画面竖直方向一致。"
@@ -112,6 +127,7 @@ def build_report(results, slot_state, *, include_optional=False):
                             items=[i["label"] for i in group["items"] if i["state"] != "no_formula"]))
     dims, score = evaluate(approved) if enabled else ([], {"value": None})
     score["enabled"] = enabled
+    score["issues"] = {}
     observations = []
     if enabled:
         outdated = [SLOTS[k]["title"] for k in SLOTS if k != "walk_front" and k in results
@@ -121,19 +137,27 @@ def build_report(results, slot_state, *, include_optional=False):
         needed = {key for dim in dims for key in dim["missing"]}
         for group in sections:
             slot = group["key"]
-            if slot == "walk_front" or group["title"] in outdated:
+            if slot == "walk_front":
                 continue
             if slot not in results:
                 state = slot_state.get(slot, {}).get("status")
                 action = {"queued": "排队中", "running": "分析中", "uploaded": "请开始分析",
                           "error": "分析失败，请重新上传"}.get(state, "请补传视频")
+            elif group["title"] in outdated:
+                action = "历史结果仅供查看，请重新上传视频。"
             elif not eligible(slot, results[slot]):
-                action = "请补拍。" + SLOTS[slot]["tips"][-1]
+                reason = "".join(results[slot].get("warnings", []))
+                action = "请补拍。" + (reason or SLOTS[slot]["tips"][-1])
             else:
                 gaps = [i["label"] for i in group["items"] if i["key"] in needed]
                 if not gaps:
                     continue
                 action = "未测得" + "、".join(gaps) + "，请检查视频后补拍"
+            if slot in results:
+                keys = {"walk_lean" if i["key"] == "trunk_mean_angle" else i["key"] for i in group["items"]}
+                score["issues"][slot] = dict(title=group["title"], message=action,
+                    status="需重传" if group["title"] in outdated else "需补拍",
+                    dimensions=[d["label"] for d in dims if keys.intersection(d["missing"])])
             score["feedback"].append((group["title"], action))
     if all(k in measured for k in ("difference", "left", "right")):
         observations.append(f"左弯 {measured['left']}°，右弯 {measured['right']}°，相差 {measured['difference']}°。"

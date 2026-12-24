@@ -93,12 +93,17 @@ def analyse(lms, fps, W, H, *, front):
         add("level", "双肩倾角", np.median(level[base][valid[base]]), "右肩高为正")
         add("left", "向左侧弯", left if left >= 4 else None, "相对站姿的左倾幅度")
         add("right", "向右侧弯", right if right >= 4 else None, "相对站姿的右倾幅度")
-        complete = (min(left, right) >= 4 and li < ri
-                    and stable_return(li + 1, ri, min(left, right))
-                    and stable_return(ri + 1, n, right, final=True))
-        add("difference", "左右相差", abs(left-right) if complete else None, "左右幅度差的绝对值")
+        complete = min(left, right) >= 4
         if not complete:
-            warnings.append("未分辨出两侧完整动作，请先向左弯，回正站稳后再向右弯，最后回正站稳。")
+            sides = "、".join(side for side, amp in (("左", left), ("右", right)) if amp < 4)
+            warnings.append(f"未识别到清晰的{sides}侧弯。请正对镜头，在舒适范围内缓慢侧弯。")
+        else:
+            first, last = sorted((li, ri))
+            if not stable_return(first + 1, last, min(left, right)):
+                warnings.append("两次侧弯之间未检测到稳定停顿，已按两侧幅度计分。")
+            if not stable_return(last + 1, n, right if last == ri else left, final=True):
+                warnings.append("片尾未检测到稳定回正，不影响本次侧弯计分。")
+        add("difference", "左右相差", abs(left-right) if complete else None, "左右幅度差的绝对值")
     else:
         tail = delta[-hold:]
         returned = right >= 4 and stable_return(ri + 1, n, right, final=True)
