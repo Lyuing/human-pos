@@ -71,6 +71,20 @@ def analyse(lms, fps, W, H, *, front):
         idx = np.argmax(np.where(good, med * sign, -np.inf))
         return med[idx] * sign, centers[idx]
 
+    hold = max(3, int(np.ceil(.5 * fps)))
+
+    def stable_return(start, stop, amplitude, *, final=False):
+        # 相对阈值避免小动作未回正，绝对上限避免大动作放宽容差。
+        if final:
+            start = max(start, stop - hold)
+        if stop - start < hold:
+            return False
+        windows = np.lib.stride_tricks.sliding_window_view
+        segments = windows(delta[start:stop], hold)
+        clear = windows(valid[start:stop], hold).all(axis=1)
+        near = np.max(np.abs(segments), axis=1) <= min(5, amplitude / 2)
+        return bool(np.any(clear & near & (np.ptp(segments, axis=1) <= 2)))
+
     right, ri = peak(1)
     if front:
         left, li = peak(-1)
@@ -79,21 +93,22 @@ def analyse(lms, fps, W, H, *, front):
         add("level", "双肩倾角", np.median(level[base][valid[base]]), "右肩高为正")
         add("left", "向左侧弯", left if left >= 4 else None, "相对站姿的左倾幅度")
         add("right", "向右侧弯", right if right >= 4 else None, "相对站姿的右倾幅度")
-        complete = min(left, right) >= 4 and abs(ri - li) >= .5 * fps
+        complete = (min(left, right) >= 4 and li < ri
+                    and stable_return(li + 1, ri, min(left, right))
+                    and stable_return(ri + 1, n, right, final=True))
         add("difference", "左右相差", abs(left-right) if complete else None, "左右幅度差的绝对值")
         if not complete:
-            warnings.append("未分辨出两侧完整动作，请先向左弯，回正后再向右弯。")
+            warnings.append("未分辨出两侧完整动作，请先向左弯，回正站稳后再向右弯，最后回正站稳。")
     else:
-        end = slice(-round(.5 * fps), None)
-        tail = delta[end][valid[end]]
-        returned = (ri < n - .5 * fps and len(tail) >= .4 * fps
-                    and np.ptp(tail) <= 4 and abs(np.median(tail)) < right / 2)
+        tail = delta[-hold:]
+        returned = right >= 4 and stable_return(ri + 1, n, right, final=True)
         add("forward", "站立前倾", initial, "直立为 0°，前倾为正")
         add("flex", "弯腰幅度", right if right >= 4 else None, "相对初始站姿的前倾幅度")
         add("return_error", "回正偏差", abs(np.median(tail)) if returned and right >= 4 else None,
             "与开始站姿的角度差")
         if values["return_error"] is None:
             warnings.append("未分辨出完整弯腰回正，请弯腰后站稳 1 秒再结束。")
+    values["score_ok"] = bool(complete if front else returned)
     label = "侧倾（右为正）" if front else "前倾"
     return dict(values=values, metrics=metrics, warnings=warnings, valid=valid,
                 meta=dict(fps=num(fps), frames=n, size=[W, H], valid_frames=int(valid.sum())),

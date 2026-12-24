@@ -1,6 +1,7 @@
 """单个视频位的完整流程：预处理 → 关键点 → 指标 → 曲线图 → 骨骼线视频 → result.json"""
 import json
 from charts import chart_data
+from scoring import QUALITY_VERSION
 import os
 
 from functools import partial
@@ -31,7 +32,7 @@ def run_slot(slot, video_path, out_dir, progress):
     finally:
         if os.path.exists(norm):
             os.remove(norm)
-    res = dict(slot=slot, interactive=True, values=A["values"], metrics=A["metrics"], warnings=A["warnings"], meta=A["meta"])
+    res = dict(quality_version=QUALITY_VERSION, slot=slot, interactive=True, values=A["values"], metrics=A["metrics"], warnings=A["warnings"], meta=A["meta"])
     tmp = os.path.join(out_dir, "result.json.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False)

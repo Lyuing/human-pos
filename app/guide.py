@@ -7,7 +7,7 @@ DETAILS = {
         ("耳肩髋偏折角 · 起始 / 结束 / 最大", "180° 减耳肩髋夹角。取动作首尾约 0.3 秒均值和区间最大值，不能代替胸椎曲度。"),
     ],
     "sit_stand": [
-        ("完整起立次数", "统计髋高从 10% 升至 90% 的完整区间，单次耗时限定在 0.25 至 8 秒。"),
+        ("髋部上升次数", "统计髋高从 10% 升至 90% 的完整区间，单次耗时限定在 0.25 至 8 秒。"),
         ("起身时间变异系数", "至少完成 3 次起身。起身耗时的标准差 ÷ 平均耗时 × 100%。"),
     ],
     "walk_side": [
@@ -37,6 +37,8 @@ def indicator_guide():
                              kind=kind, text=item["hint"]))
         for label, text in DETAILS.get(slot, []):
             rows.append(dict(group=section["title"], slot=slot, label=label, kind="detail", text=text))
+    if not report["score"]["enabled"]:
+        return rows
     scores = [(d["label"] + "（" + str(d["weight"]) + "%）", d["hint"]) for d in report["dims"]]
     scores.extend([
         ("动作综合分", "仅六项齐全时加权求和。接近程度按 100 × (1 − 绝对偏差 ÷ 尺度) 计算，最低 0 分。所有尺度仅用于试算，不是健康标准。"),

@@ -106,7 +106,7 @@ def analyse(lms, fps, W, H):
 
     score_ok = len(steps) >= 3 and spread <= .35 and dur >= 1.5 and speed is not None and speed > .2
     if not score_ok:
-        warnings.append("暂不试算动态姿态控制，请正侧面固定拍摄，连续走过画面。")
+        warnings.append("步行数据不足或拍摄角度不佳，请正侧面固定拍摄，连续走过画面。")
     values = dict(
         score_ok=bool(score_ok),
         trunk_mean_angle=num(90 + tr["mean"]),     # 报告"躯干平均"：90° 为直立，>90° 为前倾（按样例数值反推的约定）

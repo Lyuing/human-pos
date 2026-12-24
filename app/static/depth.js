@@ -91,17 +91,19 @@ function comparisons(sections) {
 }
 function drawReport(box,dims){
   const gauge=box.querySelector('.gauge');
-  mountChart(gauge,{series:[{type:'gauge',radius:'87%',startAngle:220,endAngle:-40,
-    axisLine:{roundCap:true,lineStyle:{width:12,color:[[1,'#ffffff20']]}},
-    progress:{show:true,width:12,roundCap:true,itemStyle:{
-      color:new echarts.graphic.LinearGradient(0,1,1,0,[
-        {offset:0,color:'#7279ff'},{offset:.5,color:'#39a6ff'},{offset:1,color:'#38efd0'}]),
-      shadowColor:'#08b9dd50',shadowBlur:14}},
-    splitNumber:10,splitLine:{length:8,distance:6,lineStyle:{color:'#83afc9',width:1.5}},
-    axisTick:{distance:6,length:4,lineStyle:{color:'#7192a7'}},
-    axisLabel:{show:false},pointer:{show:false},detail:{show:false},
-    data:[{value:Number(gauge.dataset.score)}]}]});
-  renderRadar(box.querySelector('.radar-chart'),dims);
+  if (gauge) {
+    mountChart(gauge,{series:[{type:'gauge',radius:'87%',startAngle:220,endAngle:-40,
+      axisLine:{roundCap:true,lineStyle:{width:12,color:[[1,'#ffffff20']]}},
+      progress:{show:true,width:12,roundCap:true,itemStyle:{
+        color:new echarts.graphic.LinearGradient(0,1,1,0,[
+          {offset:0,color:'#7279ff'},{offset:.5,color:'#39a6ff'},{offset:1,color:'#38efd0'}]),
+        shadowColor:'#08b9dd50',shadowBlur:14}},
+      splitNumber:10,splitLine:{length:8,distance:6,lineStyle:{color:'#83afc9',width:1.5}},
+      axisTick:{distance:6,length:4,lineStyle:{color:'#7192a7'}},
+      axisLabel:{show:false},pointer:{show:false},detail:{show:false},
+      data:[{value:Number(gauge.dataset.score)}]}]});
+    renderRadar(box.querySelector('.radar-chart'),dims);
+  }
   box.querySelectorAll('.bars').forEach(el=>{
     const values=el.dataset.values.split(',').map(Number);
     const labels=el.dataset.labels.split(',');

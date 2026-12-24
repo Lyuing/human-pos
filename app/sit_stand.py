@@ -9,7 +9,7 @@
 """
 import numpy as np
 
-from common import (L, SIDES, crossings, num, pick_near, require_detected, smooth)
+from common import (L, SIDES, angle3, crossings, num, pick_near, require_detected, smooth)
 
 
 def _pairs(starts, ends, lo_s, hi_s, fps):
@@ -25,6 +25,42 @@ def _pairs(starts, ends, lo_s, hi_s, fps):
         if lo_s <= (t1 - t0) / fps <= hi_s:
             out.append((t0, t1))
     return out
+
+
+def _verified_cycle(rises, falls, u, h, leg, valid, fps, width, height):
+    # 短协议只对单次完整动作试算，避免把不同轮次的起落时间配在一起。
+    if len(rises) != 1 or len(falls) != 1:
+        return False
+    (a, b), (c, d) = rises[0], falls[0]
+    hold = int(np.ceil(.5 * fps))
+    if not a < b < c < d or c - b < hold:
+        return False
+    clear = (valid & np.isfinite(leg).all(axis=(1, 2))
+             & (leg[:, :, 2] >= .6).all(axis=1)
+             & (leg[:, :, :2] >= 0).all(axis=(1, 2))
+             & (leg[:, :, :2] < [width, height]).all(axis=(1, 2)))
+    cycle = slice(max(0, int(a) - hold + 1), int(d) + 1 + hold)
+    if not clear[cycle].all():
+        return False
+    hip, knee, ankle = leg[:, :, :2].transpose(1, 0, 2)
+    if any(np.any(np.linalg.norm(segment[cycle], axis=1) < 1)
+           for segment in (hip - knee, ankle - knee)):
+        return False
+    angles = angle3(hip, knee, ankle)
+    before = slice(max(0, int(a)+1-hold), int(a)+1)
+    middle = slice(int(b)+1, int(c)+1)
+    after = slice(int(d)+1, int(d)+1+hold)
+    for span, standing in ((before, False), (middle, True), (after, False)):
+        if len(u[span]) < hold or not clear[span].all():
+            return False
+        if not np.all(u[span] >= .9 if standing else u[span] <= .1):
+            return False
+        if np.ptp(h[span]) > .15:
+            return False
+    top = np.median(angles[middle])
+    return (top >= 150 and all(
+        np.median(h[middle]) - np.median(h[seat]) >= .30
+        and top - np.median(angles[seat]) >= 20 for seat in (before, after)))
 
 
 def analyse(lms, fps, W, H):
@@ -73,8 +109,6 @@ def analyse(lms, fps, W, H):
     cv = float(np.std(rt) / np.mean(rt) * 100) if len(rt) >= 3 else None
 
     warnings = []
-    if len(rises) < 3:
-        warnings.append(f"只检测到 {len(rises)} 次完整起立，时间指标不够稳；建议重复 3–5 次。")
     if not falls:
         warnings.append("没有检测到完整的坐下动作，坐下时间不输出。")
     if valid.sum() / T < 0.5:
@@ -87,12 +121,14 @@ def analyse(lms, fps, W, H):
     fall_med = float(np.median(ft)) if len(ft) else None
     flex = 90 + float(np.median(peaks))
     delay = float(np.median(delays)) if delays else None
-    score_ok = spread <= .4 and valid.mean() >= .85 and any(b <= c for _, b in rises for c, _ in falls)
+    leg = lms[:, [N["hip"], N["knee"], N["ankle"]]]
+    score_ok = (spread <= .4 and valid.mean() >= .85
+                and _verified_cycle(rises, falls, u, h, leg, valid, fps, W, H))
     if not score_ok:
-        warnings.append("暂不试算协调性，请从侧面完整拍一次起身再坐下。")
+        warnings.append("未确认单次完整坐站，请侧面拍清髋膝踝，坐稳后站直停留，再坐稳。")
     values = dict(score_ok=bool(score_ok), rise_time=num(rise_med), fall_time=num(fall_med), trunk_flex=num(flex), pelvis_delay=num(delay),
                   reps=int(len(rises)), rise_cv=num(cv))
-    M = [dict(group="坐到站", label="完整起立次数", value=len(rises), unit="次", hint="髋高从 10% 升到 90% 计一次"),
+    M = [dict(group="坐到站", label="髋部上升次数", value=len(rises), unit="次", hint="髋高从 10% 升到 90% 计一次"),
          dict(group="坐到站", label="起身时间", value=num(rise_med), unit="s", hint="髋高 10%→90%，多次取中位数"),
          dict(group="坐到站", label="坐下时间", value=num(fall_med), unit="s", hint="髋高 90%→10%，多次取中位数"),
          dict(group="坐到站", label="起身时间变异系数", value=num(cv, 1), unit="%", hint="至少 3 次，耗时标准差除以均值，再乘 100%"),

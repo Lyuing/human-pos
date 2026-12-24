@@ -42,6 +42,8 @@ def make_sit_stand(reps=3):
         lm[:, an, 0], lm[:, an, 1] = 380, 400
         lm[:, ear, 0] = lm[:, sh, 0]; lm[:, ear, 1] = lm[:, sh, 1] - 40
     lm[:, int(L.NOSE), 0] = 330; lm[:, int(L.NOSE), 1] = hipy - 130
+    # 起身时髋部前移至固定的膝踝上方，站立时膝关节伸直。
+    lm[:, [0, 7, 8, 11, 12, 23, 24], 0] += 80 * u[:, None]
     return lm
 
 
@@ -96,3 +98,20 @@ def test_single_short_cycle():
     assert a["values"]["score_ok"]
     assert a["values"]["pelvis_delay"] is not None
     assert a["values"]["fall_time"] > 0
+
+
+def test_partial_rise_and_missing_leg_are_not_scored():
+    lm = make_sit_stand(1)
+    lm[:, [11, 12, 23, 24], 1] += .65 * (300 - lm[:, 24, 1, None])
+    lm[:, [0, 7, 8, 11, 12, 23, 24], 0] -= lm[:, 24, 0, None].copy() - 300
+    result = sit_stand.analyse(lm, FPS, W, H)
+    assert result["values"]["rise_time"] is not None
+    assert result["values"]["score_ok"] is False
+    lm = make_sit_stand(1)
+    lm[70:80, [27, 28], 2] = 0
+    assert sit_stand.analyse(lm, FPS, W, H)["values"]["score_ok"] is False
+
+
+def test_missing_end_seat_is_not_scored():
+    lm = make_sit_stand(1)[:125]
+    assert sit_stand.analyse(lm, FPS, W, H)["values"]["score_ok"] is False

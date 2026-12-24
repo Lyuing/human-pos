@@ -33,6 +33,7 @@ def clip(front, mirror=False, one_side=False):
 @pytest.mark.parametrize("mirror", [True, False])
 def test_short_angles(front, mirror):
     result = analyse(clip(front, mirror), 30, 800, 600, front=front)
+    assert result["values"]["score_ok"] is True
     v = result["values"]
     if front:
         assert [v["left"], v["right"], v["difference"]] == [18, 21, 3]
@@ -57,3 +58,26 @@ def test_no_return_and_wrong_view():
     assert analyse(lm, 30, 800, 600, front=False)["values"]["return_error"] is None
     with pytest.raises(ValueError):
         analyse(lm, 30, 800, 600, front=True)
+
+
+@pytest.mark.parametrize("skip_middle,skip_end", [(True, False), (False, True), (True, True)])
+def test_both_returns_required(skip_middle, skip_end):
+    lm = clip(True)
+    if skip_middle:
+        lm[90:180] = np.linspace(lm[89], lm[180], 90)
+    if skip_end:
+        lm[180:] = lm[180]
+    result = analyse(lm, 30, 800, 600, front=True)
+    values = result["values"]
+    assert values["left"] and values["right"]
+    assert values["difference"] is None
+    assert values["score_ok"] is False and result["warnings"]
+
+
+def test_large_flex_does_not_relax_return_limit():
+    lm = clip(False)
+    lm[125:] = lm[125]  # 已回程过半，仍明显前倾
+    result = analyse(lm, 30, 800, 600, front=False)
+    assert result["values"]["flex"] == 58
+    assert result["values"]["return_error"] is None
+    assert result["values"]["score_ok"] is False

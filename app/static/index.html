@@ -453,7 +453,7 @@ function render(st){
   h += '</div><div class="note">视频结果仅供参考，不能替代医生诊断。</div>';
   hideTip();
   box.innerHTML = h;
-  $('#toggle-rules').onclick = e => {
+  if (rp.score.enabled) $('#toggle-rules').onclick = e => {
     const rules = $('#rules');
     rules.hidden = !rules.hidden;
     e.currentTarget.setAttribute('aria-expanded', String(!rules.hidden));
@@ -507,7 +507,7 @@ function renderGuide(rows, selected = 0){
   $('#guide-status').hidden = true;
   $('#guide table').hidden = false;
   const filters = $('#filters');
-  if (!filters.children.length) {
+  if (!filters.children.length && rows.some(row => row.kind === "score")) {
     guideFilters.forEach(([name, kinds], index) => {
       const button = document.createElement('button');
       button.textContent = name + ' ' + rows.filter(row => kinds.includes(row.kind)).length;

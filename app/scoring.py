@@ -1,5 +1,19 @@
 """可解释的工程试算，仅描述与预设动作模板的接近程度，不是临床常模。"""
+import os
 from math import isfinite
+
+QUALITY_VERSION = "short-2"
+
+
+def scoring_enabled():
+    return os.getenv("EXPERIMENTAL_SCORING") == "1"
+
+
+def eligible(slot, result):
+    values = result.get("values", {})
+    return (result.get("quality_version") == QUALITY_VERSION
+            and values.get("score_ok") is True
+            and (slot != "arm_down" or values.get("complete") is True))
 
 
 def evaluate(measurements):
@@ -37,5 +51,5 @@ def evaluate(measurements):
         lambda a, b: (closeness(a, 30) + closeness(b, 20)) / 2)
     complete = all(d["value"] is not None for d in dims)
     total = round(sum(d["value"] * d["weight"] for d in dims) / 100) if complete else None
-    return dims, dict(value=total, label="动作综合分（试算）", version="experimental-1",
+    return dims, dict(value=total, label="动作综合分（试算）", version="experimental-2",
                       notice="仅反映与示例动作模板的接近程度，未经临床验证，不代表脊柱健康或疾病风险。")

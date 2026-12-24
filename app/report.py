@@ -1,14 +1,16 @@
 """按动作汇总可追溯的测量值。缺少测量依据与缺少视频是两种独立状态。"""
 from slots import SLOTS
 
-from scoring import evaluate
+from scoring import eligible, evaluate, scoring_enabled, QUALITY_VERSION
 
 HIP_HEIGHT = "按髋部高度的第 5 和第 95 百分位定义 0% 和 100%。"
 KNEE = "在正面或背面画面中计算髋、膝、踝投影角。伸直为 180°，向外偏加、向内偏减，取有效帧中位数。"
 
 
 def build_report(results, slot_state, *, include_optional=False):
+    enabled = scoring_enabled()
     measured = {}
+    approved = {}
 
     def measure(slot, label, key, unit, hint):
         state, note, value = "ok", "", None
@@ -19,7 +21,10 @@ def build_report(results, slot_state, *, include_optional=False):
             if value is not None:
                 if key in ("trunk_flex", "trunk_mean_angle"):
                     value = round(value - 90, 2)
-                measured["walk_lean" if key == "trunk_mean_angle" else key] = value
+                name = "walk_lean" if key == "trunk_mean_angle" else key
+                measured[name] = value
+                if enabled and eligible(slot, results[slot]):
+                    approved[name] = value
             if value is None:
                 state, note = "unmeasured", "该视频未取得有效值，请查看视频分析提示。"
         else:
@@ -79,11 +84,14 @@ def build_report(results, slot_state, *, include_optional=False):
         missing.append(dict(slot=slot, title=group["title"], optional=slot == "walk_front",
                             status=status.get("status", "empty"), message=status.get("message", ""),
                             items=[i["label"] for i in group["items"] if i["state"] != "no_formula"]))
-    for slot, key in (("walk_side", "trunk_range"), ("sit_stand", "rise_time"), ("arm_down", "trunk_lean_start")):
-        if results.get(slot, {}).get("values", {}).get("score_ok") is False:
-            measured.pop(key, None)
-    dims, score = evaluate(measured)
+    dims, score = evaluate(approved) if enabled else ([], {"value": None})
+    score["enabled"] = enabled
     observations = []
+    if enabled:
+        outdated = [SLOTS[k]["title"] for k in SLOTS if k != "walk_front" and k in results
+                    and results[k].get("quality_version") != QUALITY_VERSION]
+        if outdated:
+            observations.append("、".join(outdated) + "为历史结果，仅展示测量值，试算需重新上传。")
     if all(k in measured for k in ("difference", "left", "right")):
         observations.append(f"左弯 {measured['left']}°，右弯 {measured['right']}°，相差 {measured['difference']}°。")
     if "return_error" in measured:

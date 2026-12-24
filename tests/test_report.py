@@ -1,12 +1,15 @@
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
+from scoring import QUALITY_VERSION
 from report import build_report, detail_metrics
 from guide import indicator_guide
 
 
+@patch.dict(os.environ, EXPERIMENTAL_SCORING="1")
 class ReportTest(unittest.TestCase):
     def test_missing_and_failed(self):
         report = build_report({}, {"sit_stand": {"status": "error", "message": "失败"}})
@@ -56,6 +59,29 @@ class ReportTest(unittest.TestCase):
             "flex_side": dict(values=dict(forward=4, flex=58, return_error=1)),
             "bend_front": dict(values=dict(level=2, lateral=1, left=18, right=21, difference=3)),
         }
+        for result in results.values():
+            result["quality_version"] = QUALITY_VERSION
+            result["values"]["score_ok"] = True
+        results["arm_down"]["values"]["complete"] = True
+        for slot, result in results.items():
+            with patch.dict(result["values"], score_ok=False):
+                blocked = build_report(results, {})
+                self.assertIsNone(blocked["score"]["value"])
+                if slot == "bend_front":
+                    self.assertTrue(all(d["value"] is None for d in blocked["dims"][:3]))
+            for field in ("quality_version", "score_ok", "complete"):
+                obj = result if field == "quality_version" else result["values"]
+                if field in obj:
+                    old = obj.pop(field)
+                    self.assertIsNone(build_report(results, {})["score"]["value"], (slot, field))
+                    obj[field] = old
+        with patch.dict(os.environ, EXPERIMENTAL_SCORING="0"):
+            default = build_report(results, {})
+            self.assertFalse(default["score"]["enabled"])
+            self.assertIsNone(default["score"]["value"])
+            self.assertEqual(default["dims"], [])
+            self.assertTrue(default["observations"])
+            self.assertFalse(any(r["kind"] == "score" for r in indicator_guide()))
         report = build_report(results, {})
         self.assertEqual(sum(len(g["items"]) for g in report["sections"]), 18)
         self.assertEqual(len(report["dims"]), 6)

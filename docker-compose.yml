@@ -6,6 +6,7 @@ services:
     volumes:
       - ./data:/data
     environment:
+      EXPERIMENTAL_SCORING: "${EXPERIMENTAL_SCORING:-0}"
       WORKERS: "1"              # 同时分析的视频数，4核8G 建议 1
       MAX_UPLOAD_MB: "200"        # 手机 4K 视频体积大，30 秒可能到 150MB+
       MAX_VIDEO_SECONDS: "30"
